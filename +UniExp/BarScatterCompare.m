@@ -102,7 +102,6 @@ Colors=table.empty;
 Ax={};
 AsteriskThreshold=0;
 CapSize=0.5;
-PNErrorbars=false;
 for V=1:numel(varargin)
 	Arg=varargin{V};
 	if islogical(Arg)
@@ -119,7 +118,6 @@ for V=1:numel(varargin)
 	elseif isa(Arg,'UniExp.Flags')
 		HasFlags=ismember([UniExp.Flags.ShowScatter,UniExp.Flags.IndividualErrorbars],Arg);
 		ShowScatter=ShowScatter||HasFlags(1);
-		PNErrorbars=~HasFlags(2);
 	else
 		for NV=V:2:numel(varargin)
 			switch varargin{NV}
@@ -221,7 +219,18 @@ Ax.Units='points';
 CommonArguments={'Color',Colors{"ErrorBar",["R","G","B"]},'LineStyle','none','LineWidth',2,'CapSize',Ax.Position(3)*Bars(1).BarWidth*Bars(1).GroupWidth*CapSize/(diff(xlim)*numel(Bars))};
 Xs=[Bars.XEndPoints];
 ErrorBars=table;
-if PNErrorbars
+if HasFlags(2)
+	if any(BarPositive,'all')
+		ErrorBars.Object(BarPositive)=arrayfun(@(X,M,S)errorbar(Ax,X,M,[],S,CommonArguments{:}), reshape(Xs(BarPositive),[],1), reshape(Mean(BarPositive),[],1), reshape(Sem(BarPositive),[],1));
+	end
+	if any(BarNegative,'all')
+		ErrorBars.Object(BarNegative)=arrayfun(@(X,M,S)errorbar(Ax,X,M,S,[],CommonArguments{:}), reshape(Xs(BarNegative),[],1), reshape(Mean(BarNegative),[],1), reshape(Sem(BarNegative),[],1));
+	end
+	if any(BarZero,'all')
+		ErrorBars.Object(BarZero)=arrayfun(@(X,M,S)errorbar(Ax,X,M,S,CommonArguments{:}), reshape(Xs(BarZero),[],1), reshape(Mean(BarZero),[],1), reshape(Sem(BarZero),[],1));
+	end
+	ErrorBars.Index(:)=1;
+else
 	if any(BarPositive)
 		ErrorBars.Object(BarPositive)=errorbar(Ax,Xs(BarPositive),Mean(BarPositive),[],Sem(BarPositive),CommonArguments{:});
 		ErrorBars.Index(BarPositive)=1:sum(BarPositive,'all');
@@ -234,17 +243,6 @@ if PNErrorbars
 		ErrorBars.Object(BarZero)=errorbar(Ax,Xs(BarZero),Mean(BarZero),Sem(BarZero),CommonArguments{:});
 		ErrorBars.Index(BarZero)=1:sum(BarZero,'all');
 	end
-else
-	if any(BarPositive)
-		ErrorBars.Object(BarPositive)=arrayfun(@(X,M,S)errorbar(Ax,X,M,[],S,CommonArguments{:}), reshape(Xs(BarPositive),[],1), reshape(Mean(BarPositive),[],1), reshape(Sem(BarPositive),[],1));
-	end
-	if any(BarNegative)
-		ErrorBars.Object(BarNegative)=arrayfun(@(X,M,S)errorbar(Ax,X,M,S,[],CommonArguments{:}), reshape(Xs(BarNegative),[],1), reshape(Mean(BarNegative),[],1), reshape(Sem(BarNegative),[],1));
-	end
-	if any(BarZero)
-		ErrorBars.Object(BarZero)=arrayfun(@(X,M,S)errorbar(Ax,X,M,S,CommonArguments{:}), reshape(Xs(BarZero),[],1), reshape(Mean(BarZero),[],1), reshape(Sem(BarZero),[],1));
-	end
-	ErrorBars.Index(:)=1;
 end
 Ax.Units=AxUnits;
 Optional=struct;

@@ -1,7 +1,7 @@
-function V = Version
+function V = Version(AlwaysCheck)
 persistent pVersion
-if isempty(pVersion)
-	pVersion.Me=matlab.mpm.Version('20.12.1');
+if isempty(pVersion)||nargin&&AlwaysCheck
+	pVersion.Me=matlab.mpm.Version('20.12.2');
 	if~isempty(metafunction('TextAnalytics.CheckUpdateFromGitHub'))
 		warning('off','TextAnalyticsException:Thread_parallelism_not_supported');
 		TextAnalytics.CheckUpdateFromGitHub('https://github.com/ShanghaitechGuanjisongLab/Unified-Experimental-Analysis-and-Figuring/releases','统一实验分析作图',pVersion.Me);
@@ -42,3 +42,4 @@ if isempty(pVersion)
 	end
 end
 V=pVersion;
+end
