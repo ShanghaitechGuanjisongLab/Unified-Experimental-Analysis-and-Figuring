@@ -1003,10 +1003,24 @@
 				]
 			},
 			{
-				"name": "AsteriskThreshold",
-				"kind": "namevalue",
-				"type": "positive",
-				"purpose": "星号阈值"
+				"mutuallyExclusiveGroup": [
+					[
+						{
+							"name": "AsteriskThreshold",
+							"kind": "namevalue",
+							"type": "positive",
+							"purpose": "星号阈值"
+						}
+					],
+					[
+						{
+							"name": "LowerthanThreshold",
+							"kind": "namevalue",
+							"type": "positive",
+							"purpose": "小于号阈值"
+						}
+					]
+				]
 			},
 			{
 				"name": "CapSize",

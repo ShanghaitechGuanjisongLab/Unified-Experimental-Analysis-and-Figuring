@@ -149,5 +149,6 @@ classdef Exception<MATLAB.Lang.IEnumerableException
         Arguments_deprecated
 		Lack_dependence
 		Dependence_version_too_low
+		Multiple_thresholds_specified
 	end
 end
