@@ -51,7 +51,6 @@
 %[text] -    - 二维分组，维度顺序参考内置bar函数，行名和列名对应该维度上的组名。每列都是(:,1)cell，元胞内是(:,1)，该组的所有样本。如果使用此语法，将取行名作为X轴，列名作为图例。如果要指定CompareGroup，通常还应当指定table的DimensionNames。将使用UniExp.TabularAnovaN检验。
 %[text] - (1,:)cell，每组一个元胞，元胞里是实数列向量。如果显示散点，将不会匹配连接，而是均匀分布在各个高度上。每组的条形下方将用数字标识组序数。如果只有2组，将使用ttest2检验；否则使用anova1
 %[text] - (1,1)struct，每组一个字段，字段值是实数列向量。如果显示散点，将不会匹配连接，而是均匀分布在各个高度上。每组的条形下方将用字段名标识组名。如果只有2组，将使用ttest2检验；否则使用anova1 \
-%[text] ShowScatter(1,1)logical=false，是否显示散点。若设为true，等效于设置 ShowScatter Flags。此参数已弃用，将在未来版本删除，请改为设置旗帜。
 %[text] CompareGroup table=table.empty，分组配对比较表，标识要将哪些分组配对计算P值，每行一对。默认不显示P值。
 %[text] - GroupPair(:,2)，必需，为每个比较配对指定要比较的两个分组。类型可以是：
 %[text] -    - 如果Data使用table二维分组语法，此列必须是table，两列名对应Data的DimensionNames，每列内又是(:,2)，每行是该比较对组在该维度上的两个组名。此语法与TabularAnovaN的Comparison参数语法相同。
@@ -60,10 +59,20 @@
 %[text] - PLineOffset(:,1)，可选。为每个配对计算的P值将显示在图上，有时这些显示字符可能发生重叠。使用此参数，为每个比较配对指定一个向上偏移值，手动垫高特定配对的P值显示位置，避免与其它P值重叠。数值单位与Y轴一致。 \
 %[text] Ax(1,1)matlab.graphics.axis.Axes=gca，绘图目标坐标区
 %[text] Flags(1,:)UniExp.Flags=\[\]，可选附加以下功能旗帜：
-%[text] - ShowScatter，显示散点。
-%[text] - IndividualErrorbars，各误差条使用独立对象 \
+%[text] - ShowScatter，显示散点 \
 %[text] ### 名称值参数
 %[text] CapSize(1,1)=0.5，误差帽的宽度，相对于条形，例如设为1表示和条形等宽
+%[text] #### 返回对象尺寸
+%[text] 以下参数将决定返回对象的独立性。独立性越高越能后续灵活设置样式，但性能越差；独立性低则性能较高但后续有些样式无法设为不同。
+%[text:table]{"ignoreHeader":true}
+%[text] | <p align="center"></p> | <p align="center">Object\_Single</p> | <p align="center">Object\_Grouped</p> | <p align="center">Object\_Individual</p> |
+%[text] | --- | --- | --- | --- |
+%[text] | <p align="center">一维分组</p> | <p align="center">(1,1)</p> | <p align="center">(1,1)</p> | <p align="center">(:,1)</p> |
+%[text] | <p align="center">二维分组</p> | <p align="center">Bars(1,:)，其它(1,1)</p> | <p align="center">(1,:)</p> | <p align="center">Bars(1,:)，其它(:,:)</p> |
+%[text:table]
+%[text] BarMode(1,1)UniExp.Flags=UniExp.Flags.Object\_Grouped，决定Bars对象的尺寸
+%[text] ErrorbarMode(1,1)UniExp.Flags=UniExp.Flags.Object\_Grouped，决定ErrorBars对象的尺寸
+%[text] ScatterlineMode(1,1)UniExp.Flags=UniExp.Flags.Object\_Grouped，决定Optional.ScatterLines对象的尺寸
 %[text] #### P值显示阈值参数，二选一
 %[text] AsteriskThreshold(1,1)，小于该阈值的P不会显示值，而是标记为星号\*
 %[text] LowerthanThreshold(1,1)，小于该阈值的P不会显示值，而是标记为p\<阈值
@@ -75,56 +84,34 @@
 %[text] -    - PValue，该分组对两两比较的P值
 %[text] -    - PLine(:,1)matlab.graphics.primitive.Line，P值标注线
 %[text] -    - PText(:,1)matlab.graphics.primitive.Text，P值标注文本
-%[text] - ScatterLines(:,1)，散点和连接线图形对象。如果Data是实数或一维分组table，返回matlab.graphics.chart.primitive.Line；如果Data是cell或struct或二维分组table，返回matlab.graphics.chart.primitive.Scatter；如果不指定ShowScatter旗帜，不输出此返回值。
+%[text] - ScatterLines，散点和连接线图形对象。如果Data是实数或一维分组table，返回matlab.graphics.chart.primitive.Line；如果Data是cell或struct或二维分组table，返回matlab.graphics.chart.primitive.Scatter；如果不指定ShowScatter旗帜，不输出此返回值。尺寸由ScatterlineMode决定。
 %[text] - Legend(1,1)matlab.graphics.illustration.Legend，仅在输入二维分组table时存在，指向一个自动添加的图例 \
-%[text] Bars(:,1)matlab.graphics.chart.primitive.Bar，绘制的条形对象
-%[text] ErrorBars table，误差条对象，包含与图上每个条形（而不是Bar对象，因为一个Bar对象可能在图上绘制多个条形）的对应关系，按顺序排列，一行一个条形，包含以下列：
-%[text] - Object(:,1)matlab.graphics.chart.primitive.ErrorBar，该条形上的误差条对象
-%[text] - Index(:,1)，该条形对应误差条对象的第几个数据点。如果设置了 IndividualErrorbars Flag，此列全为1 \
+%[text] Bars matlab.graphics.chart.primitive.Bar，绘制的条形对象。尺寸由BarMode决定。
+%[text] ErrorBars matlab.graphics.chart.primitive.ErrorBar，误差条对象。尺寸由ErrorbarMode决定。
 %[text] **See also** [anova1](<matlab:doc anova1>) [multcompare](<matlab:doc multcompare>) [matlab.graphics.chart.primitive.Line](<matlab:doc matlab.graphics.chart.primitive.Line>) [matlab.graphics.chart.primitive.Scatter](<matlab:doc matlab.graphics.chart.primitive.Scatter>) [matlab.graphics.chart.primitive.ErrorBar](<matlab:doc matlab.graphics.chart.primitive.ErrorBar>) [bar](<matlab:doc bar>) [UniExp.TabularAnovaN](<matlab:doc UniExp.TabularAnovaN>) [matlab.graphics.illustration.Legend](<matlab:doc matlab.graphics.illustration.Legend>) [matlab.graphics.chart.primitive.Bar](<matlab:doc matlab.graphics.chart.primitive.Bar>) [ttest](<matlab:doc ttest>) [ttest2](<matlab:doc ttest2>)
 function [P,Optional,Bars,ErrorBars]=BarScatterCompare(Data,varargin)
 import UniExp.Flags
 ShowScatter=false;
 CompareGroup=table.empty;
-Colors=table.empty;
 Ax={};
-AsteriskThreshold=0;
-LowerthanThreshold=0;
-CapSize=0.5;
+options=struct(AsteriskThreshold=0,LowerthanThreshold=0,CapSize=0.5);
+[options.BarMode,options.ErrorbarMode,options.ScatterlineMode]=deal(UniExp.Flags.Object_Grouped);
 for V=1:numel(varargin)
 	Arg=varargin{V};
-	if islogical(Arg)
-		ShowScatter=Arg;
-		UniExp.Exception.Arguments_deprecated.Warn('ShowScatter参数已弃用，将在未来版本删除，请改用Flags参数');
-	elseif isa(Arg,'matlab.graphics.axis.Axes')
+	if isa(Arg,'matlab.graphics.axis.Axes')
 		Ax={Arg};
 	elseif istabular(Arg)
-		if width(Arg)<3
 			CompareGroup=Arg;
-		else
-			Colors=Arg;
-			UniExp.Exception.Arguments_deprecated.Warn('Colors参数已弃用，将在未来版本删除，请改为获取返回的图形对象手动设置颜色');
-		end
 	elseif isa(Arg,'UniExp.Flags')
-		HasFlags=ismember([UniExp.Flags.ShowScatter,UniExp.Flags.IndividualErrorbars],Arg);
-		ShowScatter=ShowScatter||HasFlags(1);
+		ShowScatter=any(Arg==UniExp.Flags.ShowScatter);
 	else
 		for NV=V:2:numel(varargin)
-			switch varargin{NV}
-				case "AsteriskThreshold"
-					AsteriskThreshold=varargin{NV+1};
-				case "LowerthanThreshold"
-					LowerthanThreshold=varargin{NV+1};
-				case "CapSize"
-					CapSize=varargin{NV+1};
-				otherwise
-					UniExp.Exception.Parameter_cannot_be_parsed.Throw(varargin{NV});
-			end
+			options.(varargin{NV})=varargin{NV+1};
 		end
 		break;
 	end
 end
-if AsteriskThreshold&&LowerthanThreshold
+if options.AsteriskThreshold&&options.LowerthanThreshold
 	UniExp.Exception.Multiple_thresholds_specified.Throw;
 end
 Table2D=false;
@@ -160,38 +147,11 @@ elseif isstruct(Data)
 	HasGroupNames=true;
 	GroupNames=fieldnames(Data);
 end
-BarPositive=Mean>0;
-BarZero=Mean==0;
-BarNegative=Mean<0;
-if~any(BarPositive)
-	BarNegative=BarNegative|BarZero;
-elseif~any(BarNegative)
-	BarPositive=BarPositive|BarZero;
-end
-LackRows=~ismember(["ErrorBar","Scatter","Link"],Colors.Properties.RowNames);
-persistent RGB
-if isempty(RGB)
-	RGB=["R","G","B"];
-end
-if LackRows(1)
-	Colors{"ErrorBar",RGB}=[0,0,0];
-end
-if LackRows(2)&&ShowScatter
-	Colors{"Scatter",RGB}=[1,0,1];
-end
-if LackRows(3)&&ShowScatter
-	Colors("Link",:)=Colors("Scatter",:);
-end
-if Table2D
-	HasRows=ismember(Data.Properties.VariableNames,Colors.Properties.RowNames);
-	Colors{Data.Properties.VariableNames(~HasRows),RGB}=GlobalOptimization.ColorAllocate(nnz(~HasRows),Colors{[Colors.Properties.RowNames(HasRows);intersect(["Scatter","Link"],Colors.Properties.RowNames)],RGB});
-	colororder(Colors{Data.Properties.VariableNames,["R","G","B"]});
-elseif any(Colors.Properties.RowNames=="Bar")
-	colororder(Colors{"Bar",["R","G","B"]});
+if Table2D||options.BarMode~=UniExp.Flags.Object_Individual
+	Bars=bar(Ax{:},Mean);
 else
-	colororder([1,1,1]);
+	Bars=arrayfun(@(M)bar(Ax{:},M),Mean);
 end
-Bars=bar(Ax{:},Mean,LineWidth=2);%FaceColor默认不是flat，而是一个自动分配的颜色
 if isempty(Ax)
 	Ax=gca;
 else
@@ -211,9 +171,26 @@ AxUnits=Ax.Units;
 Ax.Units='points';
 %使坐标轴的单位和errorbar的CapSize一样都是points
 
-CommonArguments={'Color',Colors{"ErrorBar",["R","G","B"]},'LineStyle','none','LineWidth',2,'CapSize',Ax.Position(3)*Bars(1).BarWidth*Bars(1).GroupWidth*CapSize/(diff(xlim)*numel(Bars))};
+CommonArguments={'LineStyle','none','CapSize',Ax.Position(3)*Bars(1).BarWidth*Bars(1).GroupWidth*CapSize/(diff(xlim)*numel(Bars))};
 Xs=[Bars.XEndPoints];
-ErrorBars=table;
+Index=1:numel(Xs);
+Negative=Sem;
+Negative(Mean>0)=NaN;
+Positive=Sem;
+Positive(Mean<0)=NaN;
+switch options.ErrorbarMode
+	case UniExp.Flags.Object_Single
+		ErrorBars=errorbar(Xs,Mean(:),Negative(:),Positive(:),CommonArguments{:});
+	case UniExp.Flags.Object_Grouped
+		ErrorBars=errorbar(reshape(Xs,[],NumGroups),Negative,Pos)
+end
+switch ObjectMode
+	case UniExp.Flags.Object_Single
+		ErrorBars.Object(Index)=errorbar(Xs(:),Mean(:),Negative,Positive,CommonArguments{:});
+		ErrorBars.Index(:)=Index;
+	case UniExp.Flags.Object_Grouped
+		ErrorBars
+end
 if HasFlags(2)
 	if any(BarPositive,'all')
 		ErrorBars.Object(BarPositive)=arrayfun(@(X,M,S)errorbar(Ax,X,M,[],S,CommonArguments{:}), reshape(Xs(BarPositive),[],1), reshape(Mean(BarPositive),[],1), reshape(Sem(BarPositive),[],1));
@@ -243,17 +220,20 @@ Ax.Units=AxUnits;
 Optional=struct;
 if ShowScatter
 	ScatterColor=Colors{"Scatter",["R","G","B"]};
+	PLineAnchors=table;
 	switch DataType
 		case Flags.Real
-			Optional.ScatterLines=plot(Ax,repmat(Xs.',1,NumRepeats),Data','-o',Color=Colors{"Link",["R","G","B"]},MarkerFaceColor=ScatterColor);
+			Optional.ScatterLines=plot(Ax,repmat(Xs.',1,NumRepeats),Data','-.',Color=Colors{"Link",["R","G","B"]},MarkerFaceColor=ScatterColor);
 		case Flags.Table
-			Optional.ScatterLines=plot(Ax,repmat(Xs.',1,NumRepeats),Data{:,:}','-o',Color=Colors{"Link",["R","G","B"]},MarkerFaceColor=ScatterColor);
+			Optional.ScatterLines=plot(Ax,repmat(Xs.',1,NumRepeats),Data{:,:}','-.',Color=Colors{"Link",["R","G","B"]},MarkerFaceColor=ScatterColor);
 		case Flags.Cell
 			Optional.ScatterLines=swarmchart(Ax,repelem(1:numel(Data),cellfun(@numel,Data)),vertcat(Data{:}),[],ScatterColor,'filled');
 		case Flags.Struct
 			DataCell=struct2cell(Data);
 			Optional.ScatterLines=swarmchart(Ax,repelem(1:numel(DataCell),cellfun(@numel,DataCell)),vertcat(DataCell{:}),[],ScatterColor,'filled');
 	end
+else
+	PLineAnchors=ErrorBars;
 end
 NoCompareGroups=isempty(CompareGroup);
 if nargout||~NoCompareGroups

@@ -137,5 +137,8 @@ classdef Flags
 
         ShowScatter
         IndividualErrorbars
+		Object_Single
+		Object_Grouped
+		Object_Individual
 	end
 end
