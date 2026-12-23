@@ -150,5 +150,6 @@ classdef Exception<MATLAB.Lang.IEnumerableException
 		Lack_dependence
 		Dependence_version_too_low
 		Multiple_thresholds_specified
+		Unexpected_data_type
 	end
 end

@@ -44,7 +44,10 @@
 %[text] MATLAB.Graphics.PLine(Desc);
 %[text] ```
 %[text] ## 输入参数
-%[text] Data，分组采样数据，可以是：
+%[text] ### Data，分组采样数据，可以是：
+%[text] 实数，可以是：
+%[text] - 矩阵，第1维是
+%[text] - 三维张量， \
 %[text] - 实数矩阵，每组一列。如果显示散点，同一行的散点将被匹配连接起来。每组的条形下方将用数字标识组序数。如果只有2列，将使用ttest检验；否则使用anova1
 %[text] - table，可以是：
 %[text] -    - 每组一列。如果显示散点，同一行的散点将被匹配连接起来。每组的条形下方将用表列名标识组名。如果只有2列，将使用ttest检验；否则使用anova1
@@ -95,7 +98,7 @@ ShowScatter=false;
 CompareGroup=table.empty;
 Ax={};
 options=struct(AsteriskThreshold=0,LowerthanThreshold=0,CapSize=0.5);
-[options.BarMode,options.ErrorbarMode,options.ScatterlineMode]=deal(UniExp.Flags.Object_Grouped);
+[options.BarMode,options.ErrorbarMode,options.ScatterlineMode]=deal(Flags.Object_Grouped);
 for V=1:numel(varargin)
 	Arg=varargin{V};
 	if isa(Arg,'matlab.graphics.axis.Axes')
@@ -103,7 +106,7 @@ for V=1:numel(varargin)
 	elseif istabular(Arg)
 			CompareGroup=Arg;
 	elseif isa(Arg,'UniExp.Flags')
-		ShowScatter=any(Arg==UniExp.Flags.ShowScatter);
+		ShowScatter=any(Arg==Flags.ShowScatter);
 	else
 		for NV=V:2:numel(varargin)
 			options.(varargin{NV})=varargin{NV+1};
@@ -130,7 +133,8 @@ elseif istabular(Data)
 		GroupNames=Data.Properties.RowNames;
 	else
 		DataType=Flags.Table;
-		[Mean,Sem]=MATLAB.DataFun.MeanSem(Data{:,:},1);
+		Data=Data{:,:};
+		[Mean,Sem]=MATLAB.DataFun.MeanSem(Data,1);
 		[NumRepeats,NumGroups]=size(Data);
 		HasGroupNames=true;
 		GroupNames=Data.Properties.VariableNames;
@@ -146,8 +150,9 @@ elseif isstruct(Data)
 	NumGroups=numel(Mean);
 	HasGroupNames=true;
 	GroupNames=fieldnames(Data);
+	Data=struct2cell(Data);
 end
-if Table2D||options.BarMode~=UniExp.Flags.Object_Individual
+if Table2D||options.BarMode~=Flags.Object_Individual
 	Bars=bar(Ax{:},Mean);
 else
 	Bars=arrayfun(@(M)bar(Ax{:},M),Mean);
@@ -172,65 +177,58 @@ Ax.Units='points';
 %使坐标轴的单位和errorbar的CapSize一样都是points
 
 CommonArguments={'LineStyle','none','CapSize',Ax.Position(3)*Bars(1).BarWidth*Bars(1).GroupWidth*CapSize/(diff(xlim)*numel(Bars))};
-Xs=[Bars.XEndPoints];
-Index=1:numel(Xs);
+Xs=reshape([Bars.XEndPoints],NumGroups,[]);
 Negative=Sem;
 Negative(Mean>0)=NaN;
 Positive=Sem;
 Positive(Mean<0)=NaN;
 switch options.ErrorbarMode
-	case UniExp.Flags.Object_Single
-		ErrorBars=errorbar(Xs,Mean(:),Negative(:),Positive(:),CommonArguments{:});
-	case UniExp.Flags.Object_Grouped
-		ErrorBars=errorbar(reshape(Xs,[],NumGroups),Negative,Pos)
-end
-switch ObjectMode
-	case UniExp.Flags.Object_Single
-		ErrorBars.Object(Index)=errorbar(Xs(:),Mean(:),Negative,Positive,CommonArguments{:});
-		ErrorBars.Index(:)=Index;
-	case UniExp.Flags.Object_Grouped
-		ErrorBars
-end
-if HasFlags(2)
-	if any(BarPositive,'all')
-		ErrorBars.Object(BarPositive)=arrayfun(@(X,M,S)errorbar(Ax,X,M,[],S,CommonArguments{:}), reshape(Xs(BarPositive),[],1), reshape(Mean(BarPositive),[],1), reshape(Sem(BarPositive),[],1));
-	end
-	if any(BarNegative,'all')
-		ErrorBars.Object(BarNegative)=arrayfun(@(X,M,S)errorbar(Ax,X,M,S,[],CommonArguments{:}), reshape(Xs(BarNegative),[],1), reshape(Mean(BarNegative),[],1), reshape(Sem(BarNegative),[],1));
-	end
-	if any(BarZero,'all')
-		ErrorBars.Object(BarZero)=arrayfun(@(X,M,S)errorbar(Ax,X,M,S,CommonArguments{:}), reshape(Xs(BarZero),[],1), reshape(Mean(BarZero),[],1), reshape(Sem(BarZero),[],1));
-	end
-	ErrorBars.Index(:)=1;
-else
-	if any(BarPositive)
-		ErrorBars.Object(BarPositive)=errorbar(Ax,Xs(BarPositive),Mean(BarPositive),[],Sem(BarPositive),CommonArguments{:});
-		ErrorBars.Index(BarPositive)=1:sum(BarPositive,'all');
-	end
-	if any(BarNegative)
-		ErrorBars.Object(BarNegative)=errorbar(Ax,Xs(BarNegative),Mean(BarNegative),Sem(BarNegative),[],CommonArguments{:});
-		ErrorBars.Index(BarNegative)=1:sum(BarNegative,'all');
-	end
-	if any(BarZero)
-		ErrorBars.Object(BarZero)=errorbar(Ax,Xs(BarZero),Mean(BarZero),Sem(BarZero),CommonArguments{:});
-		ErrorBars.Index(BarZero)=1:sum(BarZero,'all');
-	end
+	case Flags.Object_Single
+		ErrorBars=errorbar(Ax,Xs(:),Mean(:),Negative(:),Positive(:),CommonArguments{:});
+	case Flags.Object_Grouped
+		ErrorBars=errorbar(Ax,Xs,Negative,Positive,CommonArguments{:});
+	case Flags.Object_Individual
+		ErrorBars=arrayfun(@(X,M,N,P)errorbar(Ax,X,M,N,P,CommonArguments{:}),Xs,Mean,Negative,Positive);
 end
 Ax.Units=AxUnits;
 Optional=struct;
 if ShowScatter
-	ScatterColor=Colors{"Scatter",["R","G","B"]};
 	PLineAnchors=table;
-	switch DataType
-		case Flags.Real
-			Optional.ScatterLines=plot(Ax,repmat(Xs.',1,NumRepeats),Data','-.',Color=Colors{"Link",["R","G","B"]},MarkerFaceColor=ScatterColor);
-		case Flags.Table
-			Optional.ScatterLines=plot(Ax,repmat(Xs.',1,NumRepeats),Data{:,:}','-.',Color=Colors{"Link",["R","G","B"]},MarkerFaceColor=ScatterColor);
-		case Flags.Cell
-			Optional.ScatterLines=swarmchart(Ax,repelem(1:numel(Data),cellfun(@numel,Data)),vertcat(Data{:}),[],ScatterColor,'filled');
-		case Flags.Struct
-			DataCell=struct2cell(Data);
-			Optional.ScatterLines=swarmchart(Ax,repelem(1:numel(DataCell),cellfun(@numel,DataCell)),vertcat(DataCell{:}),[],ScatterColor,'filled');
+	switch options.ScatterlineMode
+		case Flags.Object_Single
+			switch DataType
+				case {Flags.Real,Flags.Table}
+					Xs=repmat(Xs,1,NumRepats);
+					Xs(end+1,:)=missing;
+					Ys=Data.';
+					Ys(end+1,:)=missing;
+					Optional.ScatterLines=line(Ax,Xs(:),Ys(:),Marker='.');
+				case {Flags.Cell,Flags.Struct}
+					Optional.ScatterLines=swarmchart(Ax,repelem(Xs,cellfun(@numel,Data)),vertcat(Data{:}));
+				case Flags.Table2D
+					Optional.ScatterLines=swarmchart(Ax,repelem(Xs(:),cellfun(@numel,Data(:))),vertcat(Data{:}));
+			end
+		case Flags.Object_Grouped
+			switch DataType
+				case {Flags.Real,Flags.Table}
+					Optional.ScatterLines=line(Ax,repmat(Xs,1,NumRepats),Data.',Marker='.');
+				case {Flags.Cell,Flags.Struct}
+					Optional.ScatterLines=swarmchart(Ax,repelem(Xs,cellfun(@numel,Data)),vertcat(Data{:}));
+				case Flags.Table2D
+					Optional.ScatterLines=swarmchart(Ax,repelem(Xs(:),cellfun(@numel,Data(:))),vertcat(Data{:}));
+			end
+		case Flags.Object_Individual
+			switch DataType
+				case Flags.Real
+					Optional.ScatterLines=plot(Ax,repmat(Xs.',1,NumRepeats),Data','-.',Color=Colors{"Link",["R","G","B"]},MarkerFaceColor=ScatterColor);
+				case Flags.Table
+					Optional.ScatterLines=plot(Ax,repmat(Xs.',1,NumRepeats),Data{:,:}','-.',Color=Colors{"Link",["R","G","B"]},MarkerFaceColor=ScatterColor);
+				case Flags.Cell
+					Optional.ScatterLines=swarmchart(Ax,repelem(1:numel(Data),cellfun(@numel,Data)),vertcat(Data{:}),[],ScatterColor,'filled');
+				case Flags.Struct
+					DataCell=struct2cell(Data);
+					Optional.ScatterLines=swarmchart(Ax,repelem(1:numel(DataCell),cellfun(@numel,DataCell)),vertcat(DataCell{:}),[],ScatterColor,'filled');
+			end
 	end
 else
 	PLineAnchors=ErrorBars;

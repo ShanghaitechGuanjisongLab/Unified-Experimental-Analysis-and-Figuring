@@ -140,5 +140,7 @@ classdef Flags
 		Object_Single
 		Object_Grouped
 		Object_Individual
+		LineType_Line
+		LineType_Patch
 	end
 end
