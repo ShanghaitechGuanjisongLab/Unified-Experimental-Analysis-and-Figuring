@@ -77,12 +77,12 @@
 %[text] AsteriskThreshold(1,1)，小于该阈值的P不会显示值，而是标记为星号\*
 %[text] LowerthanThreshold(1,1)，小于该阈值的P不会显示值，而是标记为p\<阈值
 %[text] ## 返回值
-%[text] #### PValue(1,1)double
-%[text] %[text:anchor:TMP_5bec] 所有组的总体P值
 %[text] #### Bars(:,1)matlab.graphics.chart.primitive.Bar
 %[text] 绘制的条形对象。
 %[text] #### ErrorBars(:,:)matlab.graphics.chart.primitive.ErrorBar
 %[text] 误差条对象。第1维对照分组，第2维平行分组
+%[text] #### CapsizeRetune function\_handle
+%[text] ErrorBars的误差帽宽度不会自动调整。如果其它自动布局变更使得误差帽宽度不再合适，调用此函数句柄可以重新调整，无输入无返回值。
 %[text] #### Optional(1,1)struct
 %[text] 可选输出，可选包含以下字段：
 %[text] options.CompareGroups(:,2)table，如果输入了CompareGroups，本输出与其行行对应；否则如果恰有2个对照分组，本输出每行对应一个平行分组的两个对照；否则不输出此字段。包含以下列：
@@ -92,7 +92,7 @@
 %[text] - PText(:,1)matlab.graphics.primitive.Text，P值标注文本，仅在输入了CompareGroups时存在 \
 %[text] ScatterLines，散点和连接线图形对象。仅在ShowScatter=true时存在。尺寸由ScatterlineMode决定。如果Data是非配对重复样本，返回类型是(:,:)matlab.graphics.chart.primitive.Scatter；如果是配对重复样本，类型由LineType决定。第1维对照分组，第2维平行分组，第3维重复样本。
 %[text] Legend(1,1)matlab.graphics.illustration.Legend，指向一个自动添加的图例，仅在Data是(:,:,:)实数、(:,:,:)NDTable、table(:,:)real、table(:,1)cell或cell矩阵时存在
-function [Bars,ErrorBars,Optional]=BarScatterCompare2(Data,varargin)
+function [Bars,ErrorBars,CapsizeRetune,Optional]=BarScatterCompare2(Data,varargin)
 import UniExp.Flags
 
 %参数解析
@@ -232,10 +232,7 @@ end
 Xs=reshape(vertcat(Bars.XEndPoints),NumCompare,NumParallel);%Compare×Parallel
 
 %画errorbar
-AxUnits=Ax.Units;
 Ax.Units='points';
-%使坐标轴的单位和errorbar的CapSize一样都是points
-CommonArguments={'LineStyle','none','CapSize',Ax.Position(3)*Bars(1).BarWidth*Bars(1).GroupWidth*options.CapSize/(diff(xlim)*numel(Bars))};
 Negative=Sem;
 Positive=Sem;
 Negative(Mean>0)=missing;
@@ -243,18 +240,31 @@ Positive(Mean<0)=missing;
 ObjectIndependence=options.ObjectIndependence("ErrorBars",:);
 if ObjectIndependence.Parallel
 	if ObjectIndependence.Compare
-		ErrorBars=arrayfun(@(X,M,N,P)errorbar(Ax,X,M,N,P,CommonArguments{:}),Xs,Mean,Negative,Positive);
+		ErrorBars=arrayfun(@(X,M,N,P)errorbar(Ax,X,M,N,P,LineStyle='none'),Xs,Mean,Negative,Positive);
 	else
-		ErrorBars=errorbar(Ax,Xs,Mean,Negative,Positive,CommonArguments{:});
+		if isvector(Mean)
+			ErrorBars=arrayfun(@(X,M,N,P)errorbar(Ax,X,M,N,P,LineStyle='none'),Xs,Mean,Negative,Positive);
+		else
+			ErrorBars=errorbar(Ax,Xs,Mean,Negative,Positive,LineStyle='none');
+		end
 	end
 else
 	if ObjectIndependence.Compare
-		ErrorBars=errorbar(Ax,Xs.',Mean.',Negative.',Positive.',CommonArguments{:}).';
+		if isvector(Mean)
+			ErrorBars=arrayfun(@(X,M,N,P)errorbar(Ax,X,M,N,P,LineStyle='none'),Xs,Mean,Negative,Positive);
+		else
+			ErrorBars=errorbar(Ax,Xs.',Mean.',Negative.',Positive.',LineStyle='none').';
+		end
 	else
-		ErrorBars=errorbar(Ax,Xs(:),Mean(:),Negative(:),Positive(:),CommonArguments{:});
+		ErrorBars=errorbar(Ax,Xs(:),Mean(:),Negative(:),Positive(:),LineStyle='none');
 	end
 end
-Ax.Units=AxUnits;
+if isscalar(Bars)
+	CapsizeRetune=@()set(ErrorBars,CapSize=Ax.Position(3)*Bars(1).BarWidth*options.CapSize/diff(xlim(Ax)));
+else
+	CapsizeRetune=@()set(ErrorBars,CapSize=Ax.Position(3)*Bars(1).BarWidth*Bars(1).GroupWidth*options.CapSize/(diff(xlim(Ax))*numel(Bars)));
+end
+CapsizeRetune();
 
 %画ScatterLines
 Optional=struct;
