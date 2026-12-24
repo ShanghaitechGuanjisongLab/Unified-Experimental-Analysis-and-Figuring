@@ -7,7 +7,7 @@
 %[text] BarScatterCompare2(Data);
 %[text] %对两组数据采样点作两个条形进行比较，显示误差条、样本点
 %[text] 
-%[text] BarScatterCompare2(___,CompareGroups);
+%[text] BarScatterCompare2(___,options.CompareGroups);
 %[text] %与上述任意语法组合使用，额外指定要多重比较计算P值的分组对
 %[text] 
 %[text] BarScatterCompare2(___,Ax);
@@ -50,7 +50,7 @@
 %[text] ### 名称值参数
 %[text] #### CapSize(1,1)=0.5
 %[text] 误差帽的宽度，相对于条形，例如设为1表示和条形等宽
-%[text] #### CompareGroups table
+%[text] #### options.CompareGroups table
 %[text] 分组配对比较表，标识要将哪些分组配对计算P值，每行一对。默认不显示P值。包含以下列：
 %[text] GroupPair，必需，为每个比较配对指定要比较的两个分组。根据Data类型不同：
 %[text:table]{"ignoreHeader":true}
@@ -85,7 +85,7 @@
 %[text] 误差条对象。第1维对照分组，第2维平行分组
 %[text] #### Optional(1,1)struct
 %[text] 可选输出，可选包含以下字段：
-%[text] CompareGroups(:,2)table，如果输入了CompareGroups，本输出与其行行对应；否则如果恰有2个对照分组，本输出每行对应一个平行分组的两个对照；否则不输出此字段。包含以下列：
+%[text] options.CompareGroups(:,2)table，如果输入了CompareGroups，本输出与其行行对应；否则如果恰有2个对照分组，本输出每行对应一个平行分组的两个对照；否则不输出此字段。包含以下列：
 %[text] - GroupPair，保留输入CompareGroups的同名列不变，或者两个对照分组
 %[text] - PValue，该分组对两两比较的P值
 %[text] - PLine(:,1)matlab.graphics.primitive.Line，P值标注线，仅在输入了CompareGroups时存在
@@ -97,10 +97,9 @@ import UniExp.Flags
 
 %参数解析
 ShowScatter=false;
-CompareGroups=missing;
 Ax={};
 LineType=Flags.LineType_Line;
-options=struct(AsteriskThreshold=0,LowerthanThreshold=0,CapSize=0.5);
+options=struct(AsteriskThreshold=0,LowerthanThreshold=0,CapSize=0.5,CompareGroups=missing);
 for V=1:numel(varargin)
 	Arg=varargin{V};
 	if isa(Arg,'matlab.graphics.axis.Axes')
@@ -127,9 +126,10 @@ options.ObjectIndependence{setdiff(["Bars","ErrorBars","ScatterLines"],options.O
 
 %求MeanSem
 NumParallel=1;
-MissingCompareGroups=isequaln(CompareGroups,missing);
-ShouldDrawPLines=~(isempty(CompareGroups)||MissingCompareGroups);
+MissingCompareGroups=isequaln(options.CompareGroups,missing);
+ShouldDrawPLines=~(isempty(options.CompareGroups)||MissingCompareGroups);
 ShouldGenerateComparePairs=MissingCompareGroups&&nargout>2;
+XNames=[];
 if istabular(Data)
 	if isreal(Data{:,1})
 		if iscolumn(Data{:,1})
@@ -137,8 +137,9 @@ if istabular(Data)
 			[NumSamples,NumCompare]=size(Data);
 			Mean=Mean.';
 			Sem=Sem.';
+			XNames=Data.Properties.VariableNames;
 			if NumCompare==2&&ShouldGenerateComparePairs
-				CompareGroups=table(Data.Properties.VariableNames,'VariableNames',"GroupPair");
+				options.CompareGroups=table(XNames,'VariableNames',"GroupPair");
 			end
 		else
 			[Mean,Sem]=varfun(@(C)MATLAB.DataFun.MeanSem(C,2),Data);
@@ -147,17 +148,19 @@ if istabular(Data)
 			Sem=Sem{:,:};
 			if CompareParallel
 				[NumCompare,NumParallel]=size(Data);
+				XNames=Data.Properties.VariableNames;
 				if NumCompare==2&&ShouldGenerateComparePairs
-					[Compare,Parallel]=meshgrid(GetRowNamesOrIndex(Data),Data.Properties.VariableNames);
-					CompareGroups=table(table(Compare,Parallel),'VariableNames',"GroupPair");
+					[Compare,Parallel]=meshgrid(GetRowNamesOrIndex(Data),XNames);
+					options.CompareGroups=table(table(Compare,Parallel),'VariableNames',"GroupPair");
 				end
 			else
 				Mean=Mean.';
 				Sem=Sem.';
 				[NumParallel,NumCompare]=size(Data);
+				XNames=Data.Properties.RowNames;
 				if NumCompare==2&&ShouldGenerateComparePairs
 					[Compare,Parallel]=meshgrid(Data.Properties.VariableNames,GetRowNamesOrIndex(Data));
-					CompareGroups=table(table(Compare,Parallel),'VariableNames',"GroupPair");
+					options.CompareGroups=table(table(Compare,Parallel),'VariableNames',"GroupPair");
 				end
 			end
 			NumSamples=varfun(@width,Data,OutputFormat='uniform');
@@ -167,39 +170,46 @@ if istabular(Data)
 		[NumCompare,NumParallel]=size(Data);
 		if NumCompare==2&&ShouldGenerateComparePairs
 			[Compare,Parallel]=meshgrid(GetRowNamesOrIndex(Data),Data.Properties.VariableNames);
-			CompareGroups=table(table(Compare,Parallel),'VariableNames',"GroupPair");
+			options.CompareGroups=table(table(Compare,Parallel),'VariableNames',"GroupPair");
 		end
 		DataCell=Data{:,:};
 		NumSamples=cellfun(@numel,DataCell);
+		if NumParallel>1
+			XNames=Data.Properties.VariableNames;
+		else
+			XNames=Data.Properties.RowNames;
+		end
 	end
 elseif iscell(Data)
 	[Mean,Sem]=cellfun(@MATLAB.DataFun.MeanSem,Data);
 	[NumCompare,NumParallel]=size(Data);
 	if NumCompare==2&&ShouldGenerateComparePairs
-		CompareGroups=GenerateParallel12CompareGroups(NumParallel);
+		options.CompareGroups=GenerateParallel12CompareGroups(NumParallel);
 	end
 	NumSamples=cellfun(@numel,Data);
 elseif isstruct(Data)
 	[Mean,Sem]=structfun(@MATLAB.DataFun.MeanSem,Data);
 	NumCompare=numel(Mean);
+	XNames=fieldnames(Data);
 	if NumCompare==2&&ShouldGenerateComparePairs
-		CompareGroups=table(fieldnames(Data).','VariableNames',"GroupPair");
+		options.CompareGroups=table(XNames.','VariableNames',"GroupPair");
 	end
 	NumSamples=structfun(@numel,Data);
 else
 	if isreal(Data)
-		[Mean,Sem]=MATALB.DataFun.MeanSem(Data,1);
+		[Mean,Sem]=MATLAB.DataFun.MeanSem(Data,1);
 	else
-		[Mean,Sem]=MATALB.DataFun.MeanSem(Data.Data,1);
+		[Mean,Sem]=MATLAB.DataFun.MeanSem(Data.Data,1);
+		XNames=Data.Dimensions.IndexNames{ndims(Data)};
 	end
 	Mean=permute(Mean,[2,3,1]);
 	Sem=permute(Sem,[2,3,1]);
 	[NumSamples,NumCompare,NumParallel]=size(Data);
 	if NumCompare==2&&ShouldGenerateComparePairs
-		CompareGroups=GenerateParallel12CompareGroups(NumParallel);
+		options.CompareGroups=GenerateParallel12CompareGroups(NumParallel);
 	end
 end
-HasCompareGroups=~(isempty(CompareGroups)||isequaln(CompareGroups,missing));
+HasCompareGroups=~(isempty(options.CompareGroups)||isequaln(options.CompareGroups,missing));
 
 %画bar
 if isvector(Mean)&&options.ObjectIndependence.Compare("Bars")
@@ -215,18 +225,17 @@ else
 	Ax=Ax{1};
 end
 Ax.TickLabelInterpreter='none';
-XTickGroups=1:NumGroups;
-if HasGroupNames
-	xticks(Ax,XTickGroups);
-	xticklabels(Ax,GroupNames);
+if~isempty(XNames)
+	xticks(Ax,1:numel(XNames));
+	xticklabels(Ax,XNames);
 end
-Xs=vertcat(Bars.XEndPoints);%Compare×Parallel
+Xs=reshape(vertcat(Bars.XEndPoints),NumCompare,NumParallel);%Compare×Parallel
 
 %画errorbar
 AxUnits=Ax.Units;
 Ax.Units='points';
 %使坐标轴的单位和errorbar的CapSize一样都是points
-CommonArguments={'LineStyle','none','CapSize',Ax.Position(3)*Bars(1).BarWidth*Bars(1).GroupWidth*CapSize/(diff(xlim)*numel(Bars))};
+CommonArguments={'LineStyle','none','CapSize',Ax.Position(3)*Bars(1).BarWidth*Bars(1).GroupWidth*options.CapSize/(diff(xlim)*numel(Bars))};
 Negative=Sem;
 Positive=Sem;
 Negative(Mean>0)=missing;
@@ -253,9 +262,9 @@ if ShowScatter
 	ObjectIndependence=options.ObjectIndependence("ScatterLines",:);
 	switch LineType
 		case Flags.LineType_Line
-			TypedLinePatch=@(Xs,Ys)line(Ax,Xs,Ys,Marker='.');
+			TypedLinePatch=@(Xs,Ys)line(Ax,Xs,Ys);
 		case Flags.LineType_Patch
-			TypedLinePatch=@(Xs,Ys)patch(Ax,Xs,Ys,NaN,Marker='.');
+			TypedLinePatch=@(Xs,Ys)patch(Ax,Xs,Ys,NaN);
 	end
 	if istabular(Data)
 		if isreal(Data{:,1})
@@ -322,7 +331,7 @@ if ShowScatter
 				if ObjectIndependence.Compare
 					if ObjectIndependence.Parallel
 						Ys=table2cell(Data).';%Compare×Parallel
-						Optional.ScatterLines=arrayfun(@(X,Y)swarmchart(Ax,X,Y{:},'.'),Xs,Ys);
+						Optional.ScatterLines=arrayfun(@(X,Y)swarmchart(Ax,X,Y{:}),Xs,Ys);
 						if ShouldDrawPLines
 							[PLineAnchors.ValueMin,PLineAnchors.IndexMin]=cellfun(@min,Ys);
 							[PLineAnchors.ValueMax,PLineAnchors.IndexMax]=cellfun(@max,Ys);
@@ -332,7 +341,7 @@ if ShowScatter
 						for C=NumCompare:-1:1
 							Ys=Data{:,C}.';%Sample×Parallel
 							Xs=repmat(Xs(C,:),height(Ys),1);%Sample×Parallel
-							Optional.ScatterLines(C,1)=swarmchart(Ax,Xs(:),Ys(:),'.');
+							Optional.ScatterLines(C,1)=swarmchart(Ax,Xs(:),Ys(:));
 							if ShouldDrawPLines
 								[PLineAnchors.ValueMin(C,:),PLineAnchors.IndexMin(C,:)]=min(Ys,[],1,'linear');
 								[PLineAnchors.ValueMax(C,:),PLineAnchors.IndexMax(C,:)]=max(Ys,[],1,'linear');
@@ -342,7 +351,7 @@ if ShowScatter
 					end
 				else
 					if ObjectIndependence.Parallel
-						Optional.ScatterLines=swarmchart(Ax,repelem(Xs,NumSamples,1),Data{:,:}.','.');
+						Optional.ScatterLines=swarmchart(Ax,repelem(Xs,NumSamples,1),Data{:,:}.');
 						if ShouldDrawPLines
 							IndexBase=cumsum(NumSamples(1:end-1));
 							[Value,Index]=varfun(@(Y)min(Y,[],2),Data);
@@ -358,7 +367,7 @@ if ShowScatter
 					else
 						Xs=repelem(Xs.',1,NumSamples);
 						Ys=Data{:,:};
-						Optional.ScatterLines=swarmchart(Ax,Xs(:),Ys(:),'.');
+						Optional.ScatterLines=swarmchart(Ax,Xs(:),Ys(:));
 						if ShouldDrawPLines
 							[MinValue,MinIndex,MaxValue,MaxIndex]=TableBoundsSingleIndex(Data);
 							PLineAnchors.IndexMin=MinIndex{:,:}.';
@@ -453,16 +462,16 @@ if HasCompareGroups
 		if isreal(Data{:,1})
 			if iscolumn(Data{:,1})
 				if numel(Data)==2
-					[~,CompareGroups.PValue(:)]=ttest(Data{:,1},Data{:,2});
+					[~,options.CompareGroups.PValue(:)]=ttest(Data{:,1},Data{:,2});
 					if ShouldDrawPLines
-						Descriptors=GeneratePLineDescriptors(GroupPairNumeralize(CompareGroups.GroupPair,Data.Properties.VariableNames),PLineAnchors);
+						Descriptors=GeneratePLineDescriptors(GroupPairNumeralize(options.CompareGroups.GroupPair,XNames),PLineAnchors);
 					end
 				else
 					[~,~,MultiCompare]=anova2(Data{:,:},1,'off');
 					MultiCompare=multcompare(MultiCompare,Display='off');
-					GroupPair=GroupPairNumeralize(CompareGroups.GroupPair,Data.Properties.VariableNames);
+					GroupPair=GroupPairNumeralize(options.CompareGroups.GroupPair,XNames);
 					[~,Index]=ismember(GroupPair,MultiCompare(:,1:2),'rows');
-					CompareGroups.PValue=MultiCompare(Index,6);
+					options.CompareGroups.PValue=MultiCompare(Index,6);
 					if ShouldDrawPLines
 						Descriptors=GeneratePLineDescriptors(GroupPair,PLineAnchors);
 					end
@@ -476,44 +485,43 @@ if HasCompareGroups
 					[ParallelNames,CompareNames]=deal(CompareNames,ParallelNames);
 				end
 				Sample=repmat(1:width(DataMatrix),height(Data),1);
-				CompareGroups.PValue=UniExp.TabularAnovaN(DataMatrix(:),table(Compare(:),Parallel(:),Sample(:),'VariableNames',["Compare","Parallel","Sample"]),Ramdom="Sample",Comparison=GroupPairTabularize(CompareGroups.GroupPair)).PValue;
+				options.CompareGroups.PValue=UniExp.TabularAnovaN(DataMatrix(:),table(Compare(:),Parallel(:),Sample(:),'VariableNames',["Compare","Parallel","Sample"]),Ramdom="Sample",Comparison=GroupPairTabularize(options.CompareGroups.GroupPair)).PValue;
 				if ShouldDrawPLines
-					Descriptors=GeneratePLineDescriptors(GroupPairNumeralize(CompareGroups.GroupPair,CompareNames,ParallelNames),PLineAnchors);
+					Descriptors=GeneratePLineDescriptors(GroupPairNumeralize(options.CompareGroups.GroupPair,CompareNames,ParallelNames),PLineAnchors);
 				end
 			end
 		else
 			if numel(Data)==2
-				[~,CompareGroups.PValue(:)]=ttest2(DataCell{:});
+				[~,options.CompareGroups.PValue(:)]=ttest2(DataCell{:});
 				if ShouldDrawPLines
-					Descriptors=GeneratePLineDescriptors(GroupPairNumeralize(CompareGroups.GroupPair,Data.Properties.RowNames,Data.Properties.VariableNames),PLineAnchors);
+					Descriptors=GeneratePLineDescriptors(GroupPairNumeralize(options.CompareGroups.GroupPair,Data.Properties.RowNames,Data.Properties.VariableNames),PLineAnchors);
 				end
 			else
 				[Parallel,Compare]=meshgrid(Data.Properties.VariableNames,GetRowNamesOrIndex(Data));
-				CompareGroups.PValue=UniExp.TabularAnovaN([DataCell{:}],table(repelem(Compare(:),NumSamples),repelem(Parallel(:),NumSamples),'VariableNames',["Compare","Parallel"]),Comparison=GroupPairTabularize(CompareGroups.GroupPair)).PValue;
+				options.CompareGroups.PValue=UniExp.TabularAnovaN([DataCell{:}],table(repelem(Compare(:),NumSamples),repelem(Parallel(:),NumSamples),'VariableNames',["Compare","Parallel"]),Comparison=GroupPairTabularize(options.CompareGroups.GroupPair)).PValue;
 				if ShouldDrawPLines
-					Descriptors=GeneratePLineDescriptors(GroupPairNumeralize(CompareGroups.GroupPair,Data.Properties.VariableNames,Data.Properties.RowNames),PLineAnchors);
+					Descriptors=GeneratePLineDescriptors(GroupPairNumeralize(options.CompareGroups.GroupPair,Data.Properties.VariableNames,Data.Properties.RowNames),PLineAnchors);
 				end
 			end
 		end
 	elseif iscell(Data)
 		if numel(Data)==2
-			[~,CompareGroups.PValue(:)]=ttest2(Data{:});
+			[~,options.CompareGroups.PValue(:)]=ttest2(Data{:});
 		else
 			[Parallel,Compare]=meshgrid(1:NumParallel,1:NumCompare);
-			CompareGroups.PValue=UniExp.TabularAnovaN([Data{:}],table(repelem(Compare(:),NumSamples),repelem(Parallel(:),NumSamples),'VariableNames',["Compare","Parallel"]),Comparison=GroupPairTabularize(CompareGroups.GroupPair)).PValue;
+			options.CompareGroups.PValue=UniExp.TabularAnovaN([Data{:}],table(repelem(Compare(:),NumSamples),repelem(Parallel(:),NumSamples),'VariableNames',["Compare","Parallel"]),Comparison=GroupPairTabularize(options.CompareGroups.GroupPair)).PValue;
 		end
 		if ShouldDrawPLines
-			Descriptors=GeneratePLineDescriptors(GroupPairNumeralize(CompareGroups.GroupPair),PLineAnchors);
+			Descriptors=GeneratePLineDescriptors(GroupPairNumeralize(options.CompareGroups.GroupPair),PLineAnchors);
 		end
 	elseif isstruct(Data)
-		CompareNames=fieldnames(Data);
 		if numel(DataCell)==2
-			[~,CompareGroups.PValue(:)]=ttest2(DataCell{:});
+			[~,options.CompareGroups.PValue(:)]=ttest2(DataCell{:});
 		else
-			CompareGroups.PValue=UniExp.TabularAnovaN([DataCell{:}],table(repelem(CompareNames,NumSamples),'VariableNames',"Compare"),Comparison=GroupPairTabularize(CompareGroups.GroupPair)).PValue;
+			options.CompareGroups.PValue=UniExp.TabularAnovaN([DataCell{:}],table(repelem(XNames,NumSamples),'VariableNames',"Compare"),Comparison=GroupPairTabularize(options.CompareGroups.GroupPair)).PValue;
 		end
 		if ShouldDrawPLines
-			Descriptors=GeneratePLineDescriptors(GroupPairNumeralize(CompareGroups.GroupPair,CompareNames),PLineAnchors);
+			Descriptors=GeneratePLineDescriptors(GroupPairNumeralize(options.CompareGroups.GroupPair,XNames),PLineAnchors);
 		end
 	else
 		if isreal(Data)
@@ -526,38 +534,38 @@ if HasCompareGroups
 			ParallelNames=Data.Dimensions.IndexNames{3};
 		end
 		if NumCompare*NumParallel==2
-			[~,CompareGroups.PValue(:)]=ttest(DataTensor(:,1),DataTensor(:,2));
+			[~,options.CompareGroups.PValue(:)]=ttest(DataTensor(:,1),DataTensor(:,2));
 		else
 			[Sample,Compare,Parallel]=ndgrid(1:NumSamples,Compare,Parallel);
-			CompareGroups.PValue=UniExp.TabularAnovaN(DataTensor(:),table(Sample(:),Compare(:),Parallel(:),'VariableNames',["Sample","Compare","Parallel"]),Random="Sample",Comparison=GroupPairTabularize(CompareGroups.GroupPair)).PValue;
+			options.CompareGroups.PValue=UniExp.TabularAnovaN(DataTensor(:),table(Sample(:),Compare(:),Parallel(:),'VariableNames',["Sample","Compare","Parallel"]),Random="Sample",Comparison=GroupPairTabularize(options.CompareGroups.GroupPair)).PValue;
 		end
 		if ShouldDrawPLines
-			Descriptors=GeneratePLineDescriptors(GroupPairNumeralize(CompareGroups.GroupPair,CompareNames,ParallelNames),PLineAnchors);
+			Descriptors=GeneratePLineDescriptors(GroupPairNumeralize(options.CompareGroups.GroupPair,CompareNames,ParallelNames),PLineAnchors);
 		end
 	end
 	if ShouldDrawPLines
-		Descriptors.Text="p="+MATLAB.SignificantFixedpoint(CompareGroups.PValue,2);
+		Descriptors.Text="p="+MATLAB.SignificantFixedpoint(options.CompareGroups.PValue,2);
 		if options.AsteriskThreshold
-			Descriptors.Text(CompareGroups.PValue<options.AsteriskThreshold)="＊";
+			Descriptors.Text(options.CompareGroups.PValue<options.AsteriskThreshold)="＊";
 		elseif options.LowerthanThreshold
-			Descriptors.Text(CompareGroups.PValue<options.LowerthanThreshold)="p<"+MATLAB.SignificantFixedpoint(options.LowerthanThreshold,1);
+			Descriptors.Text(options.CompareGroups.PValue<options.LowerthanThreshold)="p<"+MATLAB.SignificantFixedpoint(options.LowerthanThreshold,1);
 		end
 		[Lines,Texts]=MATLAB.Graphics.PLine(Descriptors);
-		HasPLineOffset=any(CompareGroups.Properties.VariableNames=="PLineOffset");
-		for C=1:height(CompareGroups)
+		HasPLineOffset=any(options.CompareGroups.Properties.VariableNames=="PLineOffset");
+		for C=1:height(options.CompareGroups)
 			if HasPLineOffset
-				Lines(C).YData=Lines(C).YData+CompareGroups.PLineOffset(C);
-				Texts(C).Position(2)=Texts(C).Position(2)+CompareGroups.PLineOffset(C);
+				Lines(C).YData=Lines(C).YData+options.CompareGroups.PLineOffset(C);
+				Texts(C).Position(2)=Texts(C).Position(2)+options.CompareGroups.PLineOffset(C);
 			end
 			%＊符号需要特殊字体才能正确显示
 			Texts(C).FontName='Arial';
 		end
 		PLines=[Lines,Texts];
-		CompareGroups{:,["PLine","PText"]}=PLines;
+		options.CompareGroups{:,["PLine","PText"]}=PLines;
 		LegendAvoid=[LegendAvoid(:);PLines(:)];
 	end
 end
-Optional.CompareGroups=CompareGroups;
+Optional.CompareGroups=options.CompareGroups;
 if istabular(Data)&&NumParallel>1
 	if iscell(Data{:,:})||~CompareParallel
 		Optional.Legend=legend(Bars,Data.Properties.VariableNames,Location=MATLAB.Graphics.OptimizedLegendLocation(LegendAvoid));
@@ -583,13 +591,13 @@ if HasCompareGroups
 end
 if ObjectIndependence.Compare
 	if ObjectIndependence.Parallel
-		ScatterLines=arrayfun(@(X,Y)swarmchart(Ax,X,Y{:},'.'),Xs,Ys);
+		ScatterLines=arrayfun(@(X,Y)swarmchart(Ax,X,Y{:}),Xs,Ys);
 		if HasCompareGroups
 			PLineAnchors.Object=ScatterLines;
 		end
 	else
 		for C=height(Ys):-1:1
-			ScatterLines(C,1)=swarmchart(Ax,repelem(Xs(C,:),NumSamples(C,:)),[Ys{C,:}],'.');
+			ScatterLines(C,1)=swarmchart(Ax,repelem(Xs(C,:),NumSamples(C,:)),[Ys{C,:}]);
 		end
 		if HasCompareGroups
 			IndexBase=cumsum(NumSamples(:,1:end-1),2);
@@ -601,7 +609,7 @@ if ObjectIndependence.Compare
 else
 	if ObjectIndependence.Parallel
 		for P=width(Ys):-1:1
-			ScatterLines(1,P)=swarmchart(Ax,repelem(Xs(:,P),NumSamples(:,P)),[Ys{:,P}],'.');
+			ScatterLines(1,P)=swarmchart(Ax,repelem(Xs(:,P),NumSamples(:,P)),[Ys{:,P}]);
 		end
 		if HasCompareGroups
 			IndexBase=cumsum(NumSamples(1:end-1,:),1);
@@ -610,7 +618,7 @@ else
 			PLineAnchors.Object=repmat(ScatterLines,height(PLineAnchors),1);
 		end
 	else
-		ScatterLines=swarmchart(Ax,repelem(Xs(:),NumSamples(:)),[Ys{:}],'.');
+		ScatterLines=swarmchart(Ax,repelem(Xs(:),NumSamples(:)),[Ys{:}]);
 		if HasCompareGroups
 			IndexBase=cumsum(NumSamples(1:end-1));
 			PLineAnchors.IndexMin(2:end)=PLineAnchors.IndexMin(2:end)+IndexBase;
@@ -662,23 +670,26 @@ switch NumDimensions
 			end
 		end
 	case 2
-		PLineAnchors=PLineAnchors(:,UnstableColumns);
-		ColumnWidths=varfun(@width,PLineAnchors,OutputFormat='uniform');
+		ColumnWidths=varfun(@width,PLineAnchors(:,UnstableColumns),OutputFormat='uniform');
 		NumParallel=max(ColumnWidths);
 		for C=1:4
 			if ColumnWidths(C)<NumParallel
-				PLineAnchors.(UnstableColumns(C))=repmat(PLineAnchors{:,C},1,NumParallel);
+				PLineAnchors.(UnstableColumns(C))=repmat(PLineAnchors.(UnstableColumns(C)),1,NumParallel);
 			end
 		end
 		for G=NumGroups:-1:1
 			MinValue=min([PLineAnchors.ValueMin(NumericGroupPair(G,1,1),NumericGroupPair(G,1,2)),PLineAnchors.ValueMin(NumericGroupPair(G,2,1),NumericGroupPair(G,2,2))]);
 			MaxValue=min([PLineAnchors.ValueMax(NumericGroupPair(G,1,1),NumericGroupPair(G,1,2)),PLineAnchors.ValueMax(NumericGroupPair(G,2,1),NumericGroupPair(G,2,2))]);
 			if MinValue>=0||(MaxValue>0&&MaxValue<=abs(MinValue))
-				Descriptors(G,["IndexA","ObjectA"])=PLineAnchors(NumericGroupPair(G,1,1),NumericGroupPair(G,1,2),["IndexMax","ObjectMax"]);
-				Descriptors(G,["IndexB","ObjectB"])=PLineAnchors(NumericGroupPair(G,2,1),NumericGroupPair(G,2,2),["IndexMax","ObjectMax"]);
+				Descriptors.IndexA(G)=PLineAnchors.IndexMax(NumericGroupPair(G,1,1),NumericGroupPair(G,1,2));
+				Descriptors.ObjectA(G)=PLineAnchors.ObjectMax(NumericGroupPair(G,1,1),NumericGroupPair(G,1,2));
+				Descriptors.IndexB(G)=PLineAnchors.IndexMax(NumericGroupPair(G,2,1),NumericGroupPair(G,2,2));
+				Descriptors.ObjectB(G)=PLineAnchors.ObjectMax(NumericGroupPair(G,2,1),NumericGroupPair(G,2,2));
 			else
-				Descriptors(G,["IndexA","ObjectA"])=PLineAnchors(NumericGroupPair(G,1,1),NumericGroupPair(G,1,2),["IndexMin","ObjectMin"]);
-				Descriptors(G,["IndexB","ObjectB"])=PLineAnchors(NumericGroupPair(G,2,1),NumericGroupPair(G,2,2),["IndexMin","ObjectMin"]);
+				Descriptors.IndexA(G)=PLineAnchors.IndexMin(NumericGroupPair(G,1,1),NumericGroupPair(G,1,2));
+				Descriptors.ObjectA(G)=PLineAnchors.ObjectMin(NumericGroupPair(G,1,1),NumericGroupPair(G,1,2));
+				Descriptors.IndexB(G)=PLineAnchors.IndexMin(NumericGroupPair(G,2,1),NumericGroupPair(G,2,2));
+				Descriptors.ObjectB(G)=PLineAnchors.ObjectMin(NumericGroupPair(G,2,1),NumericGroupPair(G,2,2));
 			end
 		end
 end
