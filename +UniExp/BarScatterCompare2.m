@@ -35,12 +35,13 @@
 %[text] - (:,:,:)，第1维是跨两个分组维度的完全配对重复样本，第2维是对照分组（通常要做比较），第3维是平行分组（通常不作比较）。将使用anovan \
 %[text] table，每列可以是：
 %[text] - (:,1)real，第1维是配对重复样本，第2维是对照分组。如果有2个对照分组，将使用ttest；否则使用anova2
-%[text] - (:,:)real，列内第2维是配对重复样本。此时必须将表的DimensionNames明确为\["平行","对照"\]或\["对照","平行"\]。将使用anovan
+%[text] - (:,:)real，列内第2维是配对重复样本。此时必须将表的DimensionNames明确为\["平行","对照"\]或\["对照","平行"\]，表的第1维将被视为配对的，第2维不配对。不支持统计检验：CompareGroups不会包含PValue列，PText将绘制为空白占位符，后续可手动修改其文本。
 %[text] - (:,1)cell，第1维是对照分组，第2维是平行分组，胞内是非配对重复样本(1,:)real。如果恰有2个对照分组、1个平行分组，将使用ttest2；否则将使用anovan \
 %[text] cell，可以是
 %[text] - 向量，胞外是对照分组，胞内是非配对重复样本(1,:)real。如果有2个对照分组，将使用ttest2；否则使用anova1
 %[text] - 矩阵，第1维是对照分组，第2维是平行分组，胞内是非配对重复样本(1,:)real。将使用anovan \
 %[text] struct，字段名是对照分组，字段值是非配对重复样本(1,:)real。如果有2个对照分组，将使用ttest2；否则使用anova1
+%[text] 配对样本如果有缺失值可以用missing填充，不必因此降级为非配对语法。
 %[text] #### Ax(1,1)matlab.graphics.axis.Axes=gca
 %[text] 绘图目标坐标区
 %[text] #### ShowScatter(1,1)logical=true
@@ -73,25 +74,40 @@
 %[text] | <p align="center">ScatterLines</p> | Data是real、NDTable或table(:,1)real三种类型之一时，才能为true | <p align="center">Data是real或NDTable类型时，只能false</p> | <p align="center">Data是配对的重复样本时，只能false</p> |
 %[text:table]
 %[text] 不满足约束的设置会被直接忽略，不会报错。独立性有利于作图后设置不同的格式，但性能会降低。
-%[text] #### P值显示阈值参数，二选一，可以都不指定，不能都指定
-%[text] AsteriskThreshold(1,1)，小于该阈值的P不会显示值，而是标记为星号\*
-%[text] LowerthanThreshold(1,1)，小于该阈值的P不会显示值，而是标记为p\<阈值
+%[text] #### PAnnotationRanges table
+%[text] 为不同范围内的P值指定不同的标注方法，从小到大，一行一个范围，必须包含以下列：
+%[text] - UpperBound(:,1)，本范围的上界（不含）以及下一行范围的下界（含）。但如果设为1，则1也在本范围内。
+%[text] - Annotation(:,1)string，标注文本。设为missing的范围将显示"p="+MATLAB.SignificantFixedpoint(PValue,2)；设为""的范围将完全不绘制PLine和PText，CompareGroups的对应行将使用matlab.graphics.GraphicsPlaceholder对象占位。 \
+%[text] 一个示例输入：
+%[text:table]{"ignoreHeader":true}
+%[text] | <p align="center">UpperBound</p> | <p align="center">Annotation</p> |
+%[text] | --- | --- |
+%[text] | <p align="center">0.001</p> | <p align="center">"p\<0.001"</p> |
+%[text] | <p align="center">0.05</p> | <p align="center">"\*"</p> |
+%[text] | <p align="center">0.1</p> | <p align="center">missing</p> |
+%[text] | <p align="center">1</p> | <p align="center">"n.s."</p> |
+%[text:table]
+%[text] %[text:anchor:TMP_68ef] 默认所有范围均missing
 %[text] ## 返回值
-%[text] #### Bars(:,1)matlab.graphics.chart.primitive.Bar
+%[text] ### Bars(:,1)matlab.graphics.chart.primitive.Bar
 %[text] 绘制的条形对象。
-%[text] #### ErrorBars(:,:)matlab.graphics.chart.primitive.ErrorBar
+%[text] ### ErrorBars(:,:)matlab.graphics.chart.primitive.ErrorBar
 %[text] 误差条对象。第1维对照分组，第2维平行分组
-%[text] #### CapsizeRetune function\_handle
+%[text] ### CapsizeRetune function\_handle
 %[text] ErrorBars的误差帽宽度不会自动调整。如果其它自动布局变更使得误差帽宽度不再合适，调用此函数句柄可以重新调整，无输入无返回值。
-%[text] #### Optional(1,1)struct
+%[text] ### Optional(1,1)struct
 %[text] 可选输出，可选包含以下字段：
-%[text] options.CompareGroups(:,2)table，如果输入了CompareGroups，本输出与其行行对应；否则如果恰有2个对照分组，本输出每行对应一个平行分组的两个对照；否则不输出此字段。包含以下列：
+%[text] #### CompareGroups(:,2)table
+%[text] 如果输入了CompareGroups，本输出与其行行对应；否则如果恰有2个对照分组，本输出每行对应一个平行分组的两个对照；否则不输出此字段。包含以下列：
 %[text] - GroupPair，保留输入CompareGroups的同名列不变，或者两个对照分组
-%[text] - PValue，该分组对两两比较的P值
+%[text] - PValue，该分组对两两比较的P值。Data如果是table(:,:)real，将不输出此列。
 %[text] - PLine(:,1)matlab.graphics.primitive.Line，P值标注线，仅在输入了CompareGroups时存在
-%[text] - PText(:,1)matlab.graphics.primitive.Text，P值标注文本，仅在输入了CompareGroups时存在 \
-%[text] ScatterLines，散点和连接线图形对象。仅在ShowScatter=true时存在。尺寸由ScatterlineMode决定。如果Data是非配对重复样本，返回类型是(:,:)matlab.graphics.chart.primitive.Scatter；如果是配对重复样本，类型由LineType决定。第1维对照分组，第2维平行分组，第3维重复样本。
-%[text] Legend(1,1)matlab.graphics.illustration.Legend，指向一个自动添加的图例，仅在Data是(:,:,:)实数、(:,:,:)NDTable、table(:,:)real、table(:,1)cell或cell矩阵时存在
+%[text] - PText(:,1)matlab.graphics.primitive.Text，P值标注文本，仅在输入了CompareGroups时存在。Data如果是table(:,:)real，此列将是空白占位符可供后续修改。 \
+%[text] PLine和PText不会随后续布局调整自动优化位置，可使用MATLAB.Graphics.PLineRetune手动调整。
+%[text] #### ScatterLines
+%[text] 散点和连接线图形对象。仅在ShowScatter=true时存在。尺寸由ScatterlineMode决定。如果Data是非配对重复样本，返回类型是(:,:)matlab.graphics.chart.primitive.Scatter；如果是配对重复样本，类型由LineType决定。第1维对照分组，第2维平行分组，第3维重复样本。
+%[text] #### Legend(1,1)matlab.graphics.illustration.Legend
+%[text] 指向一个自动添加的图例，仅在Data是(:,:,:)NDTable、table(:,:)real或table(:,1)cell且有多于1个平行分组时才存在
 function [Bars,ErrorBars,CapsizeRetune,Optional]=BarScatterCompare2(Data,varargin)
 import UniExp.Flags
 
@@ -99,7 +115,7 @@ import UniExp.Flags
 ShowScatter=false;
 Ax={};
 LineType=Flags.LineType_Line;
-options=struct(AsteriskThreshold=0,LowerthanThreshold=0,CapSize=0.5,CompareGroups=missing);
+options=struct(CapSize=0.5,CompareGroups=missing,PAnnotationRanges=table(1,string(missing),'VariableNames',["UpperBound","Annotation"]));
 for V=1:numel(varargin)
 	Arg=varargin{V};
 	if isa(Arg,'matlab.graphics.axis.Axes')
@@ -114,9 +130,6 @@ for V=1:numel(varargin)
 		end
 		break;
 	end
-end
-if options.AsteriskThreshold&&options.LowerthanThreshold
-	UniExp.Exception.Multiple_thresholds_specified.Throw;
 end
 if~isfield(options,'ObjectIndependence')
 	options.ObjectIndependence=table;
@@ -142,7 +155,7 @@ if istabular(Data)
 				options.CompareGroups=table(XNames,'VariableNames',"GroupPair");
 			end
 		else
-			[Mean,Sem]=varfun(@(C)MATLAB.DataFun.MeanSem(C,2),Data);
+			[Mean,Sem]=MATLAB.DataTypes.VarFun(@(C)MATLAB.DataFun.MeanSem(C,2),Data);
 			CompareParallel=isequaln(Data.Properties.DimensionNames,["对照","平行"]);
 			Mean=Mean{:,:};
 			Sem=Sem{:,:};
@@ -310,7 +323,7 @@ if ShowScatter
 			elseif CompareParallel
 				Xs(end+1,:)=missing;
 				Ys=Data;
-				Ys(end+1,:)=missing;
+				Ys{end+1,:}=missing;
 				if ObjectIndependence.Parallel
 					for P=NumParallel:-1:1
 						YP=Ys{:,P};%Compare×Sample
@@ -364,11 +377,11 @@ if ShowScatter
 						Optional.ScatterLines=swarmchart(Ax,repelem(Xs,NumSamples,1),Data{:,:}.');
 						if ShouldDrawPLines
 							IndexBase=cumsum(NumSamples(1:end-1));
-							[Value,Index]=varfun(@(Y)min(Y,[],2),Data);
+							[Value,Index]=MATLAB.DataTypes.VarFun(@(Y)min(Y,[],2),Data);
 							Index{:,2:end}=Index{:,2:end}+IndexBase;
 							PLineAnchors.IndexMin=Index{:,:}.';
 							PLineAnchors.ValueMin=Value{:,:}.';
-							[~,Index]=varfun(@(Y)max(Y,[],2),Data);
+							[~,Index]=MATLAB.DataTypes.VarFun(@(Y)max(Y,[],2),Data);
 							Index{:,2:end}=Index{:,2:end}+IndexBase;
 							PLineAnchors.IndexMax=Index{:,:}.';
 							PLineAnchors.ValueMax=Value{:,:}.';
@@ -467,6 +480,7 @@ end
 
 LegendAvoid=Bars;
 %算统计量、画P值线
+warning off stats:multcompare:IgnoringRandomEffects
 if HasCompareGroups
 	if istabular(Data)
 		if isreal(Data{:,1})
@@ -487,15 +501,12 @@ if HasCompareGroups
 					end
 				end
 			else
-				DataMatrix=Data{:,:};
-				[CompareNames,ParallelNames]=deal(Data.Properties.VariableNames,GetRowNamesOrIndex(Data));
-				[Compare,Parallel]=meshgrid(repelem(ParallelNames,NumSamples),CompareNames);
+				%table(:,:)real不支持P值计算
 				if CompareParallel
-					[Parallel,Compare]=deal(Compare,Parallel);
-					[ParallelNames,CompareNames]=deal(CompareNames,ParallelNames);
+					[CompareNames,ParallelNames]=deal(GetRowNamesOrIndex(Data),Data.Properties.VariableNames);
+				else
+					[ParallelNames,CompareNames]=deal(GetRowNamesOrIndex(Data),Data.Properties.VariableNames);
 				end
-				Sample=repmat(1:width(DataMatrix),height(Data),1);
-				options.CompareGroups.PValue=UniExp.TabularAnovaN(DataMatrix(:),table(Compare(:),Parallel(:),Sample(:),'VariableNames',["Compare","Parallel","Sample"]),Ramdom="Sample",Comparison=GroupPairTabularize(options.CompareGroups.GroupPair)).PValue;
 				if ShouldDrawPLines
 					Descriptors=GeneratePLineDescriptors(GroupPairNumeralize(options.CompareGroups.GroupPair,CompareNames,ParallelNames),PLineAnchors);
 				end
@@ -507,10 +518,11 @@ if HasCompareGroups
 					Descriptors=GeneratePLineDescriptors(GroupPairNumeralize(options.CompareGroups.GroupPair,Data.Properties.RowNames,Data.Properties.VariableNames),PLineAnchors);
 				end
 			else
-				[Parallel,Compare]=meshgrid(Data.Properties.VariableNames,GetRowNamesOrIndex(Data));
-				options.CompareGroups.PValue=UniExp.TabularAnovaN([DataCell{:}],table(repelem(Compare(:),NumSamples),repelem(Parallel(:),NumSamples),'VariableNames',["Compare","Parallel"]),Comparison=GroupPairTabularize(options.CompareGroups.GroupPair)).PValue;
+				ParallelNames=Data.Properties.VariableNames;%画Legend用
+				[Parallel,Compare]=meshgrid(ParallelNames,GetRowNamesOrIndex(Data));
+				options.CompareGroups.PValue=UniExp.TabularAnovaN([DataCell{:}],table(repelem(Compare(:),NumSamples),repelem(Parallel(:),NumSamples),'VariableNames',["Compare","Parallel"]),Comparison=GroupPairTabularize(options.CompareGroups.GroupPair,Data.Properties.RowNames,ParallelNames),Display=false).PValue;
 				if ShouldDrawPLines
-					Descriptors=GeneratePLineDescriptors(GroupPairNumeralize(options.CompareGroups.GroupPair,Data.Properties.VariableNames,Data.Properties.RowNames),PLineAnchors);
+					Descriptors=GeneratePLineDescriptors(GroupPairNumeralize(options.CompareGroups.GroupPair,Data.Properties.RowNames,ParallelNames),PLineAnchors);
 				end
 			end
 		end
@@ -519,7 +531,7 @@ if HasCompareGroups
 			[~,options.CompareGroups.PValue(:)]=ttest2(Data{:});
 		else
 			[Parallel,Compare]=meshgrid(1:NumParallel,1:NumCompare);
-			options.CompareGroups.PValue=UniExp.TabularAnovaN([Data{:}],table(repelem(Compare(:),NumSamples),repelem(Parallel(:),NumSamples),'VariableNames',["Compare","Parallel"]),Comparison=GroupPairTabularize(options.CompareGroups.GroupPair)).PValue;
+			options.CompareGroups.PValue=UniExp.TabularAnovaN([Data{:}],table(repelem(Compare(:),NumSamples),repelem(Parallel(:),NumSamples),'VariableNames',["Compare","Parallel"]),Comparison=GroupPairTabularize(options.CompareGroups.GroupPair),Display=false).PValue;
 		end
 		if ShouldDrawPLines
 			Descriptors=GeneratePLineDescriptors(GroupPairNumeralize(options.CompareGroups.GroupPair),PLineAnchors);
@@ -528,7 +540,7 @@ if HasCompareGroups
 		if numel(DataCell)==2
 			[~,options.CompareGroups.PValue(:)]=ttest2(DataCell{:});
 		else
-			options.CompareGroups.PValue=UniExp.TabularAnovaN([DataCell{:}],table(repelem(XNames,NumSamples),'VariableNames',"Compare"),Comparison=GroupPairTabularize(options.CompareGroups.GroupPair)).PValue;
+			options.CompareGroups.PValue=UniExp.TabularAnovaN([DataCell{:}],table(repelem(XNames,NumSamples),'VariableNames',"Compare"),Comparison=GroupPairTabularize(options.CompareGroups.GroupPair,XNames),Display=false).PValue;
 		end
 		if ShouldDrawPLines
 			Descriptors=GeneratePLineDescriptors(GroupPairNumeralize(options.CompareGroups.GroupPair,XNames),PLineAnchors);
@@ -538,58 +550,75 @@ if HasCompareGroups
 			DataTensor=Data;
 			CompareNames=1:NumCompare;
 			ParallelNames=1:NumParallel;
+			CPNames={};
 		else
 			DataTensor=Data.Data;
-			CompareNames=Data.Dimensions.IndexNames{2};
-			ParallelNames=Data.Dimensions.IndexNames{3};
+			CPNames=Data.Dimensions.IndexNames(2:3);
+			[CompareNames,ParallelNames]=CPNames{:};
 		end
 		if NumCompare*NumParallel==2
 			[~,options.CompareGroups.PValue(:)]=ttest(DataTensor(:,1),DataTensor(:,2));
 		else
-			[Sample,Compare,Parallel]=ndgrid(1:NumSamples,Compare,Parallel);
-			options.CompareGroups.PValue=UniExp.TabularAnovaN(DataTensor(:),table(Sample(:),Compare(:),Parallel(:),'VariableNames',["Sample","Compare","Parallel"]),Random="Sample",Comparison=GroupPairTabularize(options.CompareGroups.GroupPair)).PValue;
+			[Sample,Compare,Parallel]=ndgrid(1:NumSamples,CompareNames,ParallelNames);
+			options.CompareGroups.PValue=UniExp.TabularAnovaN(DataTensor(:),table(Sample(:),Compare(:),Parallel(:),'VariableNames',["Sample","Compare","Parallel"]),Random="Sample",Comparison=GroupPairTabularize(options.CompareGroups.GroupPair,CPNames{:}),Display=false,Model=array2table([0,1,0;0,0,1;0,1,1;1,0,0],VariableNames=["Sample","Compare","Parallel"])).PValue;
 		end
 		if ShouldDrawPLines
-			Descriptors=GeneratePLineDescriptors(GroupPairNumeralize(options.CompareGroups.GroupPair,CompareNames,ParallelNames),PLineAnchors);
+			Descriptors=GeneratePLineDescriptors(GroupPairNumeralize(options.CompareGroups.GroupPair,CPNames{:}),PLineAnchors);
 		end
 	end
 	if ShouldDrawPLines
-		Descriptors.Text="p="+MATLAB.SignificantFixedpoint(options.CompareGroups.PValue,2);
-		if options.AsteriskThreshold
-			Descriptors.Text(options.CompareGroups.PValue<options.AsteriskThreshold)="＊";
-		elseif options.LowerthanThreshold
-			Descriptors.Text(options.CompareGroups.PValue<options.LowerthanThreshold)="p<"+MATLAB.SignificantFixedpoint(options.LowerthanThreshold,1);
-		end
-		[Lines,Texts]=MATLAB.Graphics.PLine(Descriptors);
-		HasPLineOffset=any(options.CompareGroups.Properties.VariableNames=="PLineOffset");
-		for C=1:height(options.CompareGroups)
-			if HasPLineOffset
-				Lines(C).YData=Lines(C).YData+options.CompareGroups.PLineOffset(C);
-				Texts(C).Position(2)=Texts(C).Position(2)+options.CompareGroups.PLineOffset(C);
+		HasColumns=ismember(["PValue","PLineOffset"],options.CompareGroups.Properties.VariableNames);
+		if HasColumns(1)
+			if options.PAnnotationRanges.UpperBound(end)==1
+				options.PAnnotationRanges.UpperBound(end)=2;
 			end
-			%＊符号需要特殊字体才能正确显示
-			Texts(C).FontName='Arial';
+			Logical=options.CompareGroups.PValue<options.PAnnotationRanges.UpperBound.';
+			Logical(:,end+1)=~Logical(:,end);
+			Logical(:,2:end-1)=Logical(:,2:end-1)&~Logical(:,1:end-2);
+			[~,Index]=max(Logical,[],2);
+			Descriptors.Text=options.PAnnotationRanges.Annotation(Index);
+			Logical=ismissing(Descriptors.Text);
+			Descriptors.Text(Logical)="p="+MATLAB.SignificantFixedpoint(options.CompareGroups.PValue(Logical),2);
+			Logical=Descriptors.Text~="";
+			[Lines,Texts]=MATLAB.Graphics.PLine(Descriptors(Logical,:));
+
+		else
+			Descriptors.Text(:)=string(missing);%text函数不支持missing类型
+			[Lines,Texts]=MATLAB.Graphics.PLine(Descriptors);
+		end
+		set(Texts,FontName='Arial');
+		if HasColumns(2)
+			PLineOffset=options.CompareGroups.PLineOffset;
+			options.CompareGroups.PLineOffset=[];
+			if HasColumns(1)
+				PLineOffset=PLineOffset(Logical);
+			end
+			for C=1:height(options.CompareGroups)
+				Lines(C).YData=Lines(C).YData+PLineOffset(C);
+				Texts(C).Position(2)=Texts(C).Position(2)+PLineOffset(C);
+			end
 		end
 		PLines=[Lines,Texts];
+		if HasColumns(1)
+			RealPLines=gobjects(height(Logical),2);
+			RealPLines(Logical,:)=PLines;
+			PLines=RealPLines;
+		end
 		options.CompareGroups{:,["PLine","PText"]}=PLines;
 		LegendAvoid=[LegendAvoid(:);PLines(:)];
 	end
 end
 Optional.CompareGroups=options.CompareGroups;
-if istabular(Data)&&NumParallel>1
-	if iscell(Data{:,:})||~CompareParallel
-		Optional.Legend=legend(Bars,Data.Properties.VariableNames,Location=MATLAB.Graphics.OptimizedLegendLocation(LegendAvoid));
-	elseif~isempty(Data.Properties.RowNames)
-		Optional.Legend=legend(Bars,Data.Properties.RowNames,Location=MATLAB.Graphics.OptimizedLegendLocation(LegendAvoid));
-	end
+if exist('ParallelNames','var')&&~isscalar(ParallelNames)&&isstring(ParallelNames)
+	Optional.Legend=legend(Bars,ParallelNames,Location=MATLAB.Graphics.OptimizedLegendLocation(LegendAvoid));
 end
 end
 function [MinValue,MinIndex,MaxValue,MaxIndex]=TableBoundsSingleIndex(Data)
 IndexBase=varfun(@numel,Data,OutputFormat='uniform');
 IndexBase=cumsum(IndexBase(1:end-1));
-[MinValue,MinIndex]=varfun(@(Y)min(Y,[],2,'linear'),Data);
+[MinValue,MinIndex]=MATLAB.DataTypes.VarFun(@(Y)min(Y,[],2,'linear'),Data);
 MinIndex{:,2:end}=MinIndex{:,2:end}+IndexBase;
-[MaxValue,MaxIndex]=varfun(@(Y)max(Y,[],2,'linear'),Data);
+[MaxValue,MaxIndex]=MATLAB.DataTypes.VarFun(@(Y)max(Y,[],2,'linear'),Data);
 MaxIndex{:,2:end}=MaxIndex{:,2:end}+IndexBase;
 end
 function [ScatterLines,PLineAnchors]=CellSwarm(Ax,Xs,Ys,ObjectIndependence,NumSamples)
@@ -727,7 +756,7 @@ else
 	Numeric=GroupPair;
 end
 end
-function Tabular=GroupPairTabularize(GroupPair)
+function Tabular=GroupPairTabularize(GroupPair,CompareNames,ParallelNames)
 if istabular(GroupPair)
 	Tabular=GroupPair;
 	if width(GroupPair)>1
@@ -741,6 +770,12 @@ else
 	else
 		Tabular=table(GroupPair,'VariableNames',"Compare");
 	end
+end
+if nargin>1&&isreal(Tabular.Compare)
+	Tabular.Compare=reshape(CompareNames(Tabular.Compare),size(Tabular.Compare));
+end
+if nargin>2&&isreal(Tabular.Parallel)
+	Tabular.Parallel=reshape(ParallelNames(Tabular.Parallel),size(Tabular.Parallel));
 end
 end
 
