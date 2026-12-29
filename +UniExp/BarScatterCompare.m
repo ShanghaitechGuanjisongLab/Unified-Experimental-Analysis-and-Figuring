@@ -1,4 +1,5 @@
-%[text] 用误差条形图和散点对两组采样数据进行比较，并显示方差分析多重比较的P值
+%[text] 用误差条形图和散点对两组采样数据进行比较，并显示差异显著性P值
+%[text:tableOfContents]{"heading":"目录"}
 %[text] ## 语法
 %[text] ```matlabCodeExample
 %[text] import UniExp.BarScatterCompare
@@ -6,16 +7,13 @@
 %[text] BarScatterCompare(Data);
 %[text] %对两组数据采样点作两个条形进行比较，显示误差条、样本点
 %[text] 
-%[text] BarScatterCompare(___,CompareGroup);
+%[text] BarScatterCompare(___,options.CompareGroups);
 %[text] %与上述任意语法组合使用，额外指定要多重比较计算P值的分组对
-%[text] 
-%[text] BarScatterCompare(___,Colors);
-%[text] %与上述任意语法组合使用，额外指定条形和散点的颜色
 %[text] 
 %[text] BarScatterCompare(___,Ax);
 %[text] %与上述任意语法组合使用，额外指定绘图目标坐标区
 %[text] 
-%[text] BarScatterCompare(___,Flags);
+%[text] BarScatterCompare(___,Flag1,Flag2,Flag3…);
 %[text] %与上述任意语法组合使用，额外指定绘图功能旗帜
 %[text] 
 %[text] BarScatterCompare(___,Name=Value);
@@ -24,368 +22,851 @@
 %[text] [___,Optional]=BarScatterCompare(___);
 %[text] %与上述任意语法组合使用，返回可选的多重比较和图形对象
 %[text] 
-%[text] [___,PLines]=BarScatterCompare(___);
-%[text] %与上述任意语法组合使用，返回P值线对象
-%[text] ```
-%[text] ## 示例
-%[text] ```matlabCodeExample
-%[text] figure;
-%[text] load('+UniExp\BarScatterCompare.mat');
-%[text] tiledlayout('flow',TileSpacing='tight',Padding='tight');
-%[text] MATLAB.Graphics.FigureAspectRatio(8,5,1/3);
-%[text] Ax=nexttile;
-%[text] UniExp.BarScatterCompare(Days);
-%[text] title('Days spent to learn');
-%[text] nexttile;
-%[text] UniExp.BarScatterCompare(array2table([Days{:}],VariableNames=CompareGroup.GroupPair),CompareGroup);
-%[text] ```
-%[text] ## ![](text:image:6ba7)
-%[text] 如果未使用CompareGroup自动画P值线，可将此表的Object和Index列分别对应MATLAB.Graphics.PLine的ObjectA/ObjectB和IndexA/IndexB手动画线。例如比较第1和第2个条形：
-%[text] ```matlabCodeExample
-%[text] Desc = table(ErrorBars.Object(1), ErrorBars.Object(2), ErrorBars.Index(1), ErrorBars.Index(2), "*", 0, ...
-%[text]     'VariableNames', {'ObjectA','ObjectB','IndexA','IndexB','Text','ExtraOffset'});
-%[text] MATLAB.Graphics.PLine(Desc);
+%[text] [___,Bars]=BarScatterCompare(___);
+%[text] %与上述任意语法组合使用，返回条形对象
+%[text] 
+%[text] [___,ErrorBars]=BarScatterCompare(___);
+%[text] %与上述任意语法组合使用，返回误差条对象
 %[text] ```
 %[text] ## 输入参数
-%[text] Data，分组采样数据，可以是：
-%[text] - 实数矩阵，每组一列。如果显示散点，同一行的散点将被匹配连接起来。每组的条形下方将用数字标识组序数。
-%[text] - table，可以是：
-%[text] -    - 每组一列。如果显示散点，同一行的散点将被匹配连接起来。每组的条形下方将用表列名标识组名。
-%[text] -    - 二维分组，维度顺序参考内置bar函数，行名和列名对应该维度上的组名。每列都是(:,1)cell，元胞内是(:,1)，该组的所有样本。如果使用此语法，将取行名作为X轴，列名作为图例。如果要指定CompareGroup，通常还应当指定table的DimensionNames。
-%[text] - (1,:)cell，每组一个元胞，元胞里是实数列向量。如果显示散点，将不会匹配连接，而是均匀分布在各个高度上。每组的条形下方将用数字标识组序数。
-%[text] - (1,1)struct，每组一个字段，字段值是实数列向量。如果显示散点，将不会匹配连接，而是均匀分布在各个高度上。每组的条形下方将用字段名标识组名。 \
-%[text] ShowScatter(1,1)logical=false，是否显示散点。若设为true，等效于设置 ShowScatter Flags。此参数已弃用，将在未来版本删除，请改为设置旗帜。
-%[text] CompareGroup table=table.empty，分组配对比较表，标识要将哪些分组配对计算P值，每行一对。默认不显示P值。
-%[text] - GroupPair(:,2)，必需，为每个比较配对指定要比较的两个分组。类型可以是：
-%[text] -    - 如果Data使用table二维分组语法，此列必须是table，两列名对应Data的DimensionNames，每列内又是(:,2)，每行是该比较对组在该维度上的两个组名。此语法与TabularAnovaN的Comparison参数语法相同。
-%[text] -    - 如果Data中仅指定了一维组名，GroupPair可以指定为字符串或组序数
-%[text] -    - 如果Data未指定任何组名，GroupPair只能为组序数。
-%[text] - PLineOffset(:,1)，可选。为每个配对计算的P值将显示在图上，有时这些显示字符可能发生重叠。使用此参数，为每个比较配对指定一个向上偏移值，手动垫高特定配对的P值显示位置，避免与其它P值重叠。数值单位与Y轴一致。 \
-%[text] Ax(1,1)matlab.graphics.axis.Axes=gca，绘图目标坐标区
-%[text] Flags(1,:)UniExp.Flags=\[\]，可选附加以下功能旗帜：
-%[text] - ShowScatter，显示散点。
-%[text] - IndividualErrorbars，各误差条使用独立对象 \
-%[text] #### Colors(:,3)table
-%[text] 必须包含以下列：
-%[text] - R(:,1)double，红色通道
-%[text] - G(:,1)double，绿色通道
-%[text] - B(:,1)double，蓝色通道 \
-%[text] 可选包含具有以下名称的行：
-%[text] - Bar，可以用此行指示填充条形的颜色，默认为白色。如果Data采用二维分组语法，此行设置无效。
-%[text] - ErrorBar，指示误差帽的颜色，默认为黑色
-%[text] - Scatter，指示散点的颜色，默认为\[1,0,1\]
-%[text] - Link，指示散点连接线的颜色，默认与散点颜色相同
-%[text] - 如果Data采用二维分组语法，还可以将行名指定为第二维度的分组名，以对不同的第二维分组使用不同的颜色。未指定的分组将自动分配颜色。 \
+%[text] #### Data，分组采样数据，可以是：
+%[text] 实数/MATLAB.DataTypes.NDTable。如果使用NDTable，所有非单一维度的名称必须写满不能留空。可以是：
+%[text] - (:,:)，第1维是配对重复样本，第2维是对照分组。如果有2个对照分组，将使用ttest；否则使用anova2
+%[text] - (:,:,:)，第1维是跨两个分组维度的完全配对重复样本，第2维是对照分组（通常要做比较），第3维是平行分组（通常不作比较）。将使用anovan \
+%[text] table，每列可以是：
+%[text] - (:,1)real，第1维是配对重复样本，第2维是对照分组。如果有2个对照分组，将使用ttest；否则使用anova2
+%[text] - (:,:)real，列内第2维是配对重复样本。此时必须将表的DimensionNames明确为\["平行","对照"\]或\["对照","平行"\]，表的第1维将被视为配对的，第2维不配对。不支持统计检验：CompareGroups不会包含PValue列，PText将绘制为空白占位符，后续可手动修改其文本。
+%[text] - (:,1)cell，第1维是对照分组，第2维是平行分组，胞内是非配对重复样本(1,:)real。如果恰有2个对照分组、1个平行分组，将使用ttest2；否则将使用anovan \
+%[text] cell，可以是
+%[text] - 向量，胞外是对照分组，胞内是非配对重复样本(1,:)real。如果有2个对照分组，将使用ttest2；否则使用anova1
+%[text] - 矩阵，第1维是对照分组，第2维是平行分组，胞内是非配对重复样本(1,:)real。将使用anovan \
+%[text] struct，字段名是对照分组，字段值是非配对重复样本(1,:)real。如果有2个对照分组，将使用ttest2；否则使用anova1
+%[text] 配对样本如果有缺失值可以用missing填充，不必因此降级为非配对语法。
+%[text] #### Ax(1,1)matlab.graphics.axis.Axes=gca
+%[text] 绘图目标坐标区
+%[text] #### Flag1,Flag2,Flag3…(1,1)UniExp.Flags
+%[text] 绘图功能旗帜，可选：
+%[text] - ShowScatter，显示重复样本散点。对于配对重复样本，这些散点将被连接起来。
+%[text] - LinkParallel，连接平行配对分组散点。仅当启用ShowScatter且Data存在平行分组时生效。 \
+%[text] 以下两个旗帜只能二选一，仅在Data是配对重复样本且ShowScatter=true时有效，指定Optional.ScatterLines对象的类型，默认matlab.graphics.primitive.Line。Patch能更灵活地设置每段Marker点/线的颜色样式，但图例与Line不同：
+%[text] - LineType\_Line，matlab.graphics.primitive.Line
+%[text] - LineType\_Patch，matlab.graphics.primitive.Patch \
 %[text] ### 名称值参数
-%[text] AsteriskThreshold(1,1)=0，小于该阈值的P不会显示值，而是标记为星号\*
-%[text] CapSize(1,1)=0.5，误差帽的宽度，相对于条形，例如设为1表示和条形等宽
+%[text] #### CapSize(1,1)=0.5
+%[text] 误差帽的宽度，相对于条形，例如设为1表示和条形等宽
+%[text] #### options.CompareGroups table
+%[text] 分组配对比较表，标识要将哪些分组配对计算P值，每行一对。默认不显示P值。包含以下列：
+%[text] GroupPair，必需，为每个比较配对指定要比较的两个分组。根据Data类型不同：
+%[text:table]{"ignoreHeader":true}
+%[text] | <p align="center">Data类型</p> | <p align="center">GroupPair类型</p> |
+%[text] | --- | --- |
+%[text] | <p align="center">(:,:)实数</p><p align="center">cell向量</p> | <p align="center">(:,2)整数，要比较的对照分组序号</p> |
+%[text] | <p align="center">(:,:,:)实数</p><p align="center">cell矩阵</p> | <p align="center">(:,2,2)整数，第2维是要比较的2个分组，第3维是要比较的\[对照分组序号,平行分组序号\]</p> |
+%[text] | <p align="center">(:,:)NDTable</p><p align="center">table(:,1)real</p> | <p align="center">(:,2)整数或string，要比较的对照分组序号或名称</p> |
+%[text] | <p align="center">(:,:,:)NDTable</p><p align="center">table(:,:)real</p><p align="center">table(:,1)cell</p> | <p align="center">(:,2,2)整数或string，第2维是要比较的2个分组，第3维是要比较的\[对照分组序号或名称,平行分组序号或名称\]</p><p align="center">或</p><p align="center">(:,2)table，两列分别对应对照分组和平行分组，每列是(:,2)整数或string，指定要比较的该维度分组序号或名称</p> |
+%[text] | <p align="center">struct</p> | <p align="center">(:,2)string，要比较的对照分组名称</p> |
+%[text:table]
+%[text] PLineOffset(:,1)，可选。为每个配对计算的P值将显示在图上，有时这些显示字符可能发生重叠。使用此参数，为每个比较配对指定一个向上偏移值，手动垫高特定配对的P值显示位置，避免与其它P值重叠。数值单位与Y轴一致。
+%[text] #### ObjectIndependence table
+%[text] 指定图中三种对象在三个维度上的独立性，每格一个logical，true表示独立，false表示合成一个对象。可选包含名为Bars、ErrorBars、ScatterLines的三行，可选包含名为Sample、Parallel、Compare的三列。存在以下约束：
+%[text:table]{"ignoreHeader":true}
+%[text] |  | <p align="center">Sample</p> | <p align="center">Parallel</p> | <p align="center">Compare</p> |
+%[text] | --- | --- | --- | --- |
+%[text] | <p align="center">Bars</p> | <p align="center">只能false</p> | <p align="center">只能false</p> | <p align="center">存在平行维度时，只能true</p> |
+%[text] | <p align="center">ErrorBars</p> | <p align="center">只能false</p> | <p align="center"></p> | <p align="center"></p> |
+%[text] | <p align="center">ScatterLines</p> | Data是real、NDTable或table(:,1)real三种类型之一时，才能true | <p align="center">Data是real或NDTable类型且指定了LinkParallel旗帜时，只能false</p> | <p align="center">Data的对照分组存在配对关系时，只能false</p> |
+%[text:table]
+%[text] 不满足约束的设置会被直接忽略，不会报错。独立性有利于作图后设置不同的格式，但性能会降低。
+%[text] #### PAnnotationRanges table
+%[text] 为不同范围内的P值指定不同的标注方法，从小到大，一行一个范围，必须包含以下列：
+%[text] - UpperBound(:,1)，本范围的上界（不含）以及下一行范围的下界（含）。但如果设为1，则1也在本范围内。
+%[text] - Annotation(:,1)string，标注文本。设为missing的范围将显示"p="+MATLAB.SignificantFixedpoint(PValue,2)；设为""的范围将完全不绘制PLine和PText，CompareGroups的对应行将使用matlab.graphics.GraphicsPlaceholder对象占位。 \
+%[text] 一个示例输入：
+%[text:table]{"ignoreHeader":true}
+%[text] | <p align="center">UpperBound</p> | <p align="center">Annotation</p> |
+%[text] | --- | --- |
+%[text] | <p align="center">0.001</p> | <p align="center">"p\<0.001"</p> |
+%[text] | <p align="center">0.05</p> | <p align="center">"\*"</p> |
+%[text] | <p align="center">0.1</p> | <p align="center">missing</p> |
+%[text] | <p align="center">1</p> | <p align="center">"n.s."</p> |
+%[text:table]
+%[text] %[text:anchor:TMP_68ef] 默认所有范围均missing
 %[text] ## 返回值
-%[text] P(1,1)double，所有组的总体P值
-%[text] Optional(1,1)struct，可选输出，可选包含以下字段：
-%[text] - MultiCompare(:,2)table，如果CompareGroup不为空，则此输出对应CompareGroup，每行一个分组对，包含以下列：
-%[text] -    - GroupPair(:,2)，保留CompareGroup的同名列不变
-%[text] -    - PValue，该分组对两两比较的P值
-%[text] -    - PLine(:,1)matlab.graphics.primitive.Line，P值标注线
-%[text] -    - PText(:,1)matlab.graphics.primitive.Text，P值标注文本
-%[text] - ScatterLines(:,1)，散点和连接线图形对象。如果Data是实数或一维分组table，返回matlab.graphics.chart.primitive.Line；如果Data是cell或struct或二维分组table，返回matlab.graphics.chart.primitive.Scatter；如果不指定ShowScatter旗帜，不输出此返回值。
-%[text] - Legend(1,1)matlab.graphics.illustration.Legend，仅在输入二维分组table时存在，指向一个自动添加的图例 \
-%[text] Bars(:,1)matlab.graphics.chart.primitive.Bar，绘制的条形对象
-%[text] ErrorBars table，误差条对象，包含与图上每个条形（而不是Bar对象，因为一个Bar对象可能在图上绘制多个条形）的对应关系，按顺序排列，一行一个条形，包含以下列：
-%[text] - Object(:,1)matlab.graphics.chart.primitive.ErrorBar，该条形上的误差条对象
-%[text] - Index(:,1)，该条形对应误差条对象的第几个数据点。如果设置了 IndividualErrorbars Flag，此列全为1 \
-%[text] **See also** [anova1](<matlab:doc anova1>) [multcompare](<matlab:doc multcompare>) [matlab.graphics.chart.primitive.Line](<matlab:doc matlab.graphics.chart.primitive.Line>) [matlab.graphics.chart.primitive.Scatter](<matlab:doc matlab.graphics.chart.primitive.Scatter>) [matlab.graphics.chart.primitive.ErrorBar](<matlab:doc matlab.graphics.chart.primitive.ErrorBar>) [bar](<matlab:doc bar>) [UniExp.TabularAnovaN](<matlab:doc UniExp.TabularAnovaN>) [matlab.graphics.illustration.Legend](<matlab:doc matlab.graphics.illustration.Legend>) [matlab.graphics.chart.primitive.Bar](<matlab:doc matlab.graphics.chart.primitive.Bar>)
-function [P,Optional,Bars,ErrorBars]=BarScatterCompare(Data,varargin)
+%[text] ### Bars(:,1)matlab.graphics.chart.primitive.Bar
+%[text] 绘制的条形对象。
+%[text] ### ErrorBars(:,:)matlab.graphics.chart.primitive.ErrorBar
+%[text] 误差条对象。第1维对照分组，第2维平行分组
+%[text] ### CapsizeRetune function\_handle
+%[text] ErrorBars的误差帽宽度不会自动调整。如果其它自动布局变更使得误差帽宽度不再合适，调用此函数句柄可以重新调整，无输入无返回值。
+%[text] ### Optional(1,1)struct
+%[text] 可选输出，可选包含以下字段：
+%[text] #### CompareGroups(:,2)table
+%[text] 如果输入了CompareGroups，本输出与其行行对应；否则如果恰有2个对照分组，本输出每行对应一个平行分组的两个对照；否则不输出此字段。包含以下列：
+%[text] - GroupPair，保留输入CompareGroups的同名列不变，或者两个对照分组
+%[text] - PValue，该分组对两两比较的P值。Data如果是table(:,:)real，将不输出此列。
+%[text] - PLine(:,1)matlab.graphics.primitive.Line，P值标注线，仅在输入了CompareGroups时存在
+%[text] - PText(:,1)matlab.graphics.primitive.Text，P值标注文本，仅在输入了CompareGroups时存在。Data如果是table(:,:)real，此列将是空白占位符可供后续修改。 \
+%[text] PLine和PText不会随后续布局调整自动优化位置，可使用MATLAB.Graphics.PLineRetune手动调整。
+%[text] #### ScatterLines
+%[text] 散点和连接线图形对象。仅在ShowScatter=true时存在。尺寸由ScatterlineMode决定。如果Data是非配对重复样本，返回类型是(:,:)matlab.graphics.chart.primitive.Scatter；如果是配对重复样本，类型由LineType决定。第1维对照分组，第2维平行分组，第3维重复样本。
+%[text] #### Legend(1,1)matlab.graphics.illustration.Legend
+%[text] 指向一个自动添加的图例，仅在Data是(:,:,:)NDTable、table(:,:)real或table(:,1)cell且有多于1个平行分组时才存在
+function [Bars,ErrorBars,CapsizeRetune,Optional]=BarScatterCompare(Data,varargin)
 import UniExp.Flags
+
+%参数解析
 ShowScatter=false;
-CompareGroup=table.empty;
-Colors=table.empty;
+LinkParallel=false;
 Ax={};
-AsteriskThreshold=0;
-CapSize=0.5;
+LineType=UniExp.Flags.LineType_Line;
+options=struct(CapSize=0.5,CompareGroups=missing,PAnnotationRanges=table(1,string(missing),'VariableNames',["UpperBound","Annotation"]));
 for V=1:numel(varargin)
 	Arg=varargin{V};
-	if islogical(Arg)
-		ShowScatter=Arg;
-		UniExp.Exception.Arguments_deprecated.Warn('ShowScatter参数已弃用，将在未来版本删除，请改用Flags参数');
-	elseif isa(Arg,'matlab.graphics.axis.Axes')
+	if isa(Arg,'matlab.graphics.axis.Axes')
 		Ax={Arg};
-	elseif istabular(Arg)
-		if width(Arg)<3
-			CompareGroup=Arg;
-		else
-			Colors=Arg;
-		end
 	elseif isa(Arg,'UniExp.Flags')
-		HasFlags=ismember([UniExp.Flags.ShowScatter,UniExp.Flags.IndividualErrorbars],Arg);
-		ShowScatter=ShowScatter||HasFlags(1);
+		switch Arg
+			case UniExp.Flags.ShowScatter
+				ShowScatter=true;
+			case UniExp.Flags.LinkParallel
+				LinkParallel=true;
+			otherwise
+				LineType=Arg;
+		end
 	else
 		for NV=V:2:numel(varargin)
-			switch varargin{NV}
-				case "AsteriskThreshold"
-					AsteriskThreshold=varargin{NV+1};
-				case "CapSize"
-					CapSize=varargin{NV+1};
-				otherwise
-					UniExp.Exception.Parameter_cannot_be_parsed.Throw(varargin{NV});
-			end
+			options.(varargin{NV})=varargin{NV+1};
 		end
 		break;
 	end
 end
-Table2D=false;
-if isreal(Data)
-	DataType=Flags.Real;
-	[Mean,Sem]=MATLAB.DataFun.MeanSem(Data,1);
-	[NumRepeats,NumGroups]=size(Data);
-	HasGroupNames=false;
-elseif istabular(Data)
-	if iscell(Data{1,1})
-		DataType=Flags.Table2D;
-		Table2D=true;
-		[Mean,Sem]=cellfun(@MATLAB.DataFun.MeanSem,Data{:,:});
-		NumGroups=height(Data);
-		HasGroupNames=true;
-		GroupNames=Data.Properties.RowNames;
+if~isfield(options,'ObjectIndependence')
+	options.ObjectIndependence=table;
+end
+options.ObjectIndependence{:,setdiff(["Parallel","Compare","Sample"],options.ObjectIndependence.Properties.VariableNames)}=false;
+options.ObjectIndependence{setdiff(["Bars","ErrorBars","ScatterLines"],options.ObjectIndependence.Properties.RowNames),:}=false;
+
+%求MeanSem
+NumParallel=1;
+MissingCompareGroups=isequaln(options.CompareGroups,missing);
+ShouldDrawPLines=~(isempty(options.CompareGroups)||MissingCompareGroups);
+ShouldGenerateComparePairs=MissingCompareGroups&&nargout>2;
+XNames=[];
+if istabular(Data)
+	if isreal(Data{:,1})
+		if iscolumn(Data{:,1})
+			[Mean,Sem]=MATLAB.DataFun.MeanSem(Data{:,:},1);
+			[NumSamples,NumCompare]=size(Data);
+			Mean=Mean.';
+			Sem=Sem.';
+			XNames=Data.Properties.VariableNames;
+			if NumCompare==2&&ShouldGenerateComparePairs
+				options.CompareGroups=table(XNames,'VariableNames',"GroupPair");
+			end
+		else
+			[Mean,Sem]=MATLAB.DataTypes.VarFun(@(C)MATLAB.DataFun.MeanSem(C,2),Data);
+			CompareParallel=isequaln(Data.Properties.DimensionNames,["对照","平行"]);
+			Mean=Mean{:,:};
+			Sem=Sem{:,:};
+			if CompareParallel
+				[NumCompare,NumParallel]=size(Data);
+				XNames=Data.Properties.VariableNames;
+				if NumCompare==2&&ShouldGenerateComparePairs
+					[Compare,Parallel]=meshgrid(GetRowNamesOrIndex(Data),XNames);
+					options.CompareGroups=table(table(Compare,Parallel),'VariableNames',"GroupPair");
+				end
+			else
+				Mean=Mean.';
+				Sem=Sem.';
+				[NumParallel,NumCompare]=size(Data);
+				XNames=Data.Properties.RowNames;
+				if NumCompare==2&&ShouldGenerateComparePairs
+					[Compare,Parallel]=meshgrid(Data.Properties.VariableNames,GetRowNamesOrIndex(Data));
+					options.CompareGroups=table(table(Compare,Parallel),'VariableNames',"GroupPair");
+				end
+			end
+			NumSamples=varfun(@width,Data,OutputFormat='uniform');
+		end
 	else
-		DataType=Flags.Table;
-		[Mean,Sem]=MATLAB.DataFun.MeanSem(Data{:,:},1);
-		[NumRepeats,NumGroups]=size(Data);
-		HasGroupNames=true;
-		GroupNames=Data.Properties.VariableNames;
+		[Mean,Sem]=cellfun(@MATLAB.DataFun.MeanSem,Data{:,:});
+		[NumCompare,NumParallel]=size(Data);
+		if NumCompare==2&&ShouldGenerateComparePairs
+			[Compare,Parallel]=meshgrid(GetRowNamesOrIndex(Data),Data.Properties.VariableNames);
+			options.CompareGroups=table(table(Compare,Parallel),'VariableNames',"GroupPair");
+		end
+		DataCell=Data{:,:};
+		NumSamples=cellfun(@numel,DataCell);
+		if NumParallel>1
+			XNames=Data.Properties.VariableNames;
+		else
+			XNames=Data.Properties.RowNames;
+		end
 	end
 elseif iscell(Data)
-	DataType=Flags.Cell;
 	[Mean,Sem]=cellfun(@MATLAB.DataFun.MeanSem,Data);
-	NumGroups=numel(Data);
-	HasGroupNames=false;
+	[NumCompare,NumParallel]=size(Data);
+	if NumCompare==2&&ShouldGenerateComparePairs
+		options.CompareGroups=GenerateParallel12CompareGroups(NumParallel);
+	end
+	NumSamples=cellfun(@numel,Data);
 elseif isstruct(Data)
-	DataType=Flags.Struct;
 	[Mean,Sem]=structfun(@MATLAB.DataFun.MeanSem,Data);
-	NumGroups=numel(Mean);
-	HasGroupNames=true;
-	GroupNames=fieldnames(Data);
-end
-BarPositive=Mean>0;
-BarZero=Mean==0;
-BarNegative=Mean<0;
-if~any(BarPositive)
-	BarNegative=BarNegative|BarZero;
-elseif~any(BarNegative)
-	BarPositive=BarPositive|BarZero;
-end
-LackRows=~ismember(["ErrorBar","Scatter","Link"],Colors.Properties.RowNames);
-persistent RGB
-if isempty(RGB)
-	RGB=["R","G","B"];
-end
-if LackRows(1)
-	Colors{"ErrorBar",RGB}=[0,0,0];
-end
-if LackRows(2)&&ShowScatter
-	Colors{"Scatter",RGB}=[1,0,1];
-end
-if LackRows(3)&&ShowScatter
-	Colors("Link",:)=Colors("Scatter",:);
-end
-if Table2D
-	HasRows=ismember(Data.Properties.VariableNames,Colors.Properties.RowNames);
-	Colors{Data.Properties.VariableNames(~HasRows),RGB}=GlobalOptimization.ColorAllocate(nnz(~HasRows),Colors{[Colors.Properties.RowNames(HasRows);intersect(["Scatter","Link"],Colors.Properties.RowNames)],RGB});
-	colororder(Colors{Data.Properties.VariableNames,["R","G","B"]});
-elseif any(Colors.Properties.RowNames=="Bar")
-	colororder(Colors{"Bar",["R","G","B"]});
+	NumCompare=numel(Mean);
+	XNames=fieldnames(Data);
+	if NumCompare==2&&ShouldGenerateComparePairs
+		options.CompareGroups=table(XNames.','VariableNames',"GroupPair");
+	end
+	NumSamples=structfun(@numel,Data);
 else
-	colororder([1,1,1]);
+	if isreal(Data)
+		[Mean,Sem]=MATLAB.DataFun.MeanSem(Data,1);
+	else
+		[Mean,Sem]=MATLAB.DataFun.MeanSem(Data.Data,1);
+		XNames=Data.Dimensions.IndexNames{ndims(Data)};
+	end
+	Mean=permute(Mean,[2,3,1]);
+	Sem=permute(Sem,[2,3,1]);
+	[NumSamples,NumCompare,NumParallel]=size(Data);
+	if NumCompare==2&&ShouldGenerateComparePairs
+		options.CompareGroups=GenerateParallel12CompareGroups(NumParallel);
+	end
 end
-Bars=bar(Ax{:},Mean,LineWidth=2);%FaceColor默认不是flat，而是一个自动分配的颜色
+HasCompareGroups=~(isempty(options.CompareGroups)||isequaln(options.CompareGroups,missing));
+
+%画bar
+if isvector(Mean)&&options.ObjectIndependence.Compare("Bars")
+	hold(Ax{:},'on');
+	Bars=arrayfun(@(X,M)bar(Ax{:},X,M),reshape(1:numel(Mean),size(Mean)),Mean);
+else
+	Bars=bar(Ax{:},Mean.').';
+	hold on;
+end
 if isempty(Ax)
 	Ax=gca;
 else
 	Ax=Ax{1};
 end
 Ax.TickLabelInterpreter='none';
-XTickGroups=1:NumGroups;
-if HasGroupNames
-	xticks(Ax,XTickGroups);
-	xticklabels(Ax,GroupNames);
+if~isempty(XNames)
+	xticks(Ax,1:numel(XNames));
+	xticklabels(Ax,XNames);
 end
-HoldState=ishold(Ax);
-HoldState=onCleanup(@()hold(Ax,HoldState));
-hold(Ax,'on');
-AxUnits=Ax.Units;
+Xs=reshape(vertcat(Bars.XEndPoints),NumCompare,NumParallel);%Compare×Parallel
 
+%画errorbar
 Ax.Units='points';
-%使坐标轴的单位和errorbar的CapSize一样都是points
-
-CommonArguments={'Color',Colors{"ErrorBar",["R","G","B"]},'LineStyle','none','LineWidth',2,'CapSize',Ax.Position(3)*Bars(1).BarWidth*Bars(1).GroupWidth*CapSize/(diff(xlim)*numel(Bars))};
-Xs=[Bars.XEndPoints];
-ErrorBars=table;
-if HasFlags(2)
-	if any(BarPositive,'all')
-		ErrorBars.Object(BarPositive)=arrayfun(@(X,M,S)errorbar(Ax,X,M,[],S,CommonArguments{:}), reshape(Xs(BarPositive),[],1), reshape(Mean(BarPositive),[],1), reshape(Sem(BarPositive),[],1));
+Negative=Sem;
+Positive=Sem;
+Negative(Mean>0)=missing;
+Positive(Mean<0)=missing;
+ObjectIndependence=options.ObjectIndependence("ErrorBars",:);
+if ObjectIndependence.Parallel
+	if ObjectIndependence.Compare
+		ErrorBars=arrayfun(@(X,M,N,P)errorbar(Ax,X,M,N,P,LineStyle='none'),Xs,Mean,Negative,Positive);
+	else
+		if isvector(Mean)
+			ErrorBars=arrayfun(@(X,M,N,P)errorbar(Ax,X,M,N,P,LineStyle='none'),Xs,Mean,Negative,Positive);
+		else
+			ErrorBars=errorbar(Ax,Xs,Mean,Negative,Positive,LineStyle='none');
+		end
 	end
-	if any(BarNegative,'all')
-		ErrorBars.Object(BarNegative)=arrayfun(@(X,M,S)errorbar(Ax,X,M,S,[],CommonArguments{:}), reshape(Xs(BarNegative),[],1), reshape(Mean(BarNegative),[],1), reshape(Sem(BarNegative),[],1));
-	end
-	if any(BarZero,'all')
-		ErrorBars.Object(BarZero)=arrayfun(@(X,M,S)errorbar(Ax,X,M,S,CommonArguments{:}), reshape(Xs(BarZero),[],1), reshape(Mean(BarZero),[],1), reshape(Sem(BarZero),[],1));
-	end
-	ErrorBars.Index(:)=1;
 else
-	if any(BarPositive)
-		ErrorBars.Object(BarPositive)=errorbar(Ax,Xs(BarPositive),Mean(BarPositive),[],Sem(BarPositive),CommonArguments{:});
-		ErrorBars.Index(BarPositive)=1:sum(BarPositive,'all');
-	end
-	if any(BarNegative)
-		ErrorBars.Object(BarNegative)=errorbar(Ax,Xs(BarNegative),Mean(BarNegative),Sem(BarNegative),[],CommonArguments{:});
-		ErrorBars.Index(BarNegative)=1:sum(BarNegative,'all');
-	end
-	if any(BarZero)
-		ErrorBars.Object(BarZero)=errorbar(Ax,Xs(BarZero),Mean(BarZero),Sem(BarZero),CommonArguments{:});
-		ErrorBars.Index(BarZero)=1:sum(BarZero,'all');
+	if ObjectIndependence.Compare
+		if isvector(Mean)
+			ErrorBars=arrayfun(@(X,M,N,P)errorbar(Ax,X,M,N,P,LineStyle='none'),Xs,Mean,Negative,Positive);
+		else
+			ErrorBars=errorbar(Ax,Xs.',Mean.',Negative.',Positive.',LineStyle='none').';
+		end
+	else
+		ErrorBars=errorbar(Ax,Xs(:),Mean(:),Negative(:),Positive(:),LineStyle='none');
 	end
 end
-Ax.Units=AxUnits;
+if NumParallel==1%不能用numel(Bars)，会有独立性问题
+	XJitterWidth=Bars(1).BarWidth;
+else
+	XJitterWidth=Bars(1).BarWidth*Bars(1).GroupWidth/NumParallel;
+end
+CapsizeRetune=@()set(ErrorBars,CapSize=Ax.Position(3)*XJitterWidth*options.CapSize/diff(xlim(Ax)));
+CapsizeRetune();
+
+%画ScatterLines
 Optional=struct;
 if ShowScatter
-	ScatterColor=Colors{"Scatter",["R","G","B"]};
-	switch DataType
-		case Flags.Real
-			Optional.ScatterLines=plot(Ax,repmat(Xs.',1,NumRepeats),Data','-o',Color=Colors{"Link",["R","G","B"]},MarkerFaceColor=ScatterColor);
-		case Flags.Table
-			Optional.ScatterLines=plot(Ax,repmat(Xs.',1,NumRepeats),Data{:,:}','-o',Color=Colors{"Link",["R","G","B"]},MarkerFaceColor=ScatterColor);
-		case Flags.Cell
-			Optional.ScatterLines=swarmchart(Ax,repelem(1:numel(Data),cellfun(@numel,Data)),vertcat(Data{:}),[],ScatterColor,'filled');
-		case Flags.Struct
-			DataCell=struct2cell(Data);
-			Optional.ScatterLines=swarmchart(Ax,repelem(1:numel(DataCell),cellfun(@numel,DataCell)),vertcat(DataCell{:}),[],ScatterColor,'filled');
+	ObjectIndependence=options.ObjectIndependence("ScatterLines",:);
+	switch LineType
+		case UniExp.Flags.LineType_Line
+			TypedLinePatch=@(Xs,Ys)line(Ax,Xs,Ys);
+		case UniExp.Flags.LineType_Patch
+			TypedLinePatch=@(Xs,Ys)patch(Ax,Xs,Ys,NaN);
 	end
-end
-NoCompareGroups=isempty(CompareGroup);
-if nargout||~NoCompareGroups
-	switch DataType
-		case Flags.Real
-			if isduration(Data)
-				Data=seconds(Data);
+	if istabular(Data)
+		if isreal(Data{:,1})
+			if ShouldDrawPLines
+				PLineAnchors=table;%Compare×Parallel，因为Compare一定存在，Parallel不一定存在
 			end
-			[P,~,Stats]=anova1(Data,[],'off');
-		case Flags.Table
-			Data=Data{:,:}(:);
-			if isduration(Data)
-				Data=seconds(Data);
-			end
-			[P,~,Stats]=anova1(Data,repelem(GroupNames,1,NumRepeats),'off');
-		case Flags.Cell
-			Groups=arrayfun(@(Group,G)repmat(G,numel(Group{1}),1),Data,XTickGroups,UniformOutput=false);
-			Data=vertcat(Data{:});
-			if isduration(Data)
-				Data=seconds(Data);
-			end
-			[P,~,Stats]=anova1(Data,vertcat(Groups{:}),'off');
-		case Flags.Struct
-			Y=struct2cell(Data);
-			Groups=arrayfun(@(Group,Name)repmat(Name,numel(Group{1}),1),Y,GroupNames,UniformOutput=false);
-			try
-				Y=vertcat(Y{:});
-			catch ME
-				if ME.identifier=="MATLAB:catenate:dimensionMismatch"
-					UniExp.Exception.Struct_fields_not_column_vectors.Throw;
+			if iscolumn(Data{:,1})
+				Ys=Data{:,:}.';%Compare×Sample
+				if ObjectIndependence.Sample
+					Optional.ScatterLines=permute(TypedLinePatch(Xs,Ys),[1,3,2]);%1×1×Sample
+					if ShouldDrawPLines
+						PLineAnchors.Index=(1:NumCompare).';
+						[PLineAnchors.ValueMin,Index]=min(Ys,[],2);%Compare×1
+						PLineAnchors.ObjectMin(:)=Optional.ScatterLines(Index);
+						[PLineAnchors.ValueMax,Index]=max(Ys,[],2);%Compare×1
+						PLineAnchors.ObjectMax(:)=Optional.ScatterLines(Index);
+					end
 				else
-					ME.rethrow;
+					Xs=repmat(Xs,1,NumSamples);%Compare×Sample
+					Xs(end+1,:)=missing;
+					Ys(end+1,:)=missing;
+					Optional.ScatterLines=TypedLinePatch(Xs(:),Ys(:));
+					if ShouldDrawPLines
+						[Value,Index]=min(Ys,[],2,'linear');
+						PLineAnchors.ValueMin=Value(1:end-1);
+						PLineAnchors.IndexMin=Index(1:end-1);
+						[Value,Index]=max(Ys,[],2,'linear');
+						PLineAnchors.ValueMax=Value(1:end-1);
+						PLineAnchors.IndexMax=Index(1:end-1);
+						PLineAnchors.Object(:)=Optional.ScatterLines;
+					end
+				end
+			elseif CompareParallel
+				Xs(end+1,:)=missing;
+				Ys=Data;
+				Ys{end+1,:}=missing;
+				if ObjectIndependence.Parallel
+					for P=NumParallel:-1:1
+						YP=Ys{:,P};%Compare×Sample
+						XP=repmat(Xs(:,P),1,width(Ys));%Compare×Sample
+						Optional.ScatterLines(P,1)=TypedLinePatch(XP(:),YP(:));
+						if ShouldDrawPLines
+							[PLineAnchors.ValueMin(:,P),PLineAnchors.IndexMin(:,P)]=min(YP,[],2,'linear');
+							[PLineAnchors.ValueMax(:,P),PLineAnchors.IndexMax(:,P)]=max(YP,[],2,'linear');
+							PLineAnchors.Object(:,P)=Optional.ScatterLines(P,1);
+						end
+					end
+				else
+					Xs=repelem(Xs,1,NumSamples);
+					if ShouldDrawPLines
+						[MinValue,MinIndex,MaxValue,MaxIndex]=TableBoundsSingleIndex(Ys);
+					end
+					Ys=Ys{:,:};
+					Optional.ScatterLines=TypedLinePatch(Xs(:),Ys(:));
+					if ShouldDrawPLines
+						PLineAnchors.IndexMin=MinIndex{1:end-1,:};
+						PLineAnchors.IndexMax=MaxIndex{1:end-1,:};
+						PLineAnchors.ValueMin=MinValue{1:end-1,:};
+						PLineAnchors.ValueMax=MaxValue{1:end-1,:};
+						PLineAnchors.Object(:)=Optional.ScatterLines;
+					end
+				end
+			else
+				if ObjectIndependence.Compare
+					if ObjectIndependence.Parallel
+						Ys=table2cell(Data).';%Compare×Parallel
+						Optional.ScatterLines=arrayfun(@(X,Y)swarmchart(Ax,X,Y{:},XJitterWidth=XJitterWidth),Xs,Ys);
+						if ShouldDrawPLines
+							[PLineAnchors.ValueMin,PLineAnchors.IndexMin]=cellfun(@min,Ys);
+							[PLineAnchors.ValueMax,PLineAnchors.IndexMax]=cellfun(@max,Ys);
+							PLineAnchors.Object=Optional.ScatterLines;
+						end
+					else
+						for C=NumCompare:-1:1
+							Ys=Data{:,C}.';%Sample×Parallel
+							Xs=repmat(Xs(C,:),height(Ys),1);%Sample×Parallel
+							Optional.ScatterLines(C,1)=swarmchart(Ax,Xs(:),Ys(:),XJitterWidth=XJitterWidth);
+							if ShouldDrawPLines
+								[PLineAnchors.ValueMin(C,:),PLineAnchors.IndexMin(C,:)]=min(Ys,[],1,'linear');
+								[PLineAnchors.ValueMax(C,:),PLineAnchors.IndexMax(C,:)]=max(Ys,[],1,'linear');
+								PLineAnchors.Object(C)=Optional.ScatterLines(C,1);
+							end
+						end
+					end
+				else
+					if ObjectIndependence.Parallel
+						Optional.ScatterLines=swarmchart(Ax,repelem(Xs,NumSamples,1),Data{:,:}.',XJitterWidth=XJitterWidth);
+						if ShouldDrawPLines
+							IndexBase=cumsum(NumSamples(1:end-1));
+							[Value,Index]=MATLAB.DataTypes.VarFun(@(Y)min(Y,[],2),Data);
+							Index{:,2:end}=Index{:,2:end}+IndexBase;
+							PLineAnchors.IndexMin=Index{:,:}.';
+							PLineAnchors.ValueMin=Value{:,:}.';
+							[~,Index]=MATLAB.DataTypes.VarFun(@(Y)max(Y,[],2),Data);
+							Index{:,2:end}=Index{:,2:end}+IndexBase;
+							PLineAnchors.IndexMax=Index{:,:}.';
+							PLineAnchors.ValueMax=Value{:,:}.';
+							PLineAnchors.Object=repmat(Optional.ScatterLines,height(PLineAnchors),1);
+						end
+					else
+						Xs=repelem(Xs.',1,NumSamples);
+						Ys=Data{:,:};
+						Optional.ScatterLines=swarmchart(Ax,Xs(:),Ys(:),XJitterWidth=XJitterWidth);
+						if ShouldDrawPLines
+							[MinValue,MinIndex,MaxValue,MaxIndex]=TableBoundsSingleIndex(Data);
+							PLineAnchors.IndexMin=MinIndex{:,:}.';
+							PLineAnchors.IndexMax=MaxIndex{:,:}.';
+							PLineAnchors.ValueMin=MinValue{:,:}.';
+							PLineAnchors.ValueMax=MaxValue{:,:}.';
+							PLineAnchors.Object(:)=Optional.ScatterLines;
+						end
+					end
 				end
 			end
-			if isduration(Y)
-				Y=seconds(Y);
-			end
-			[P,~,Stats]=anova1(Y,vertcat(Groups{:}),'off');
-		case Flags.Table2D
-			SampleNumbers=cellfun(@numel,Data{:,:});
-			Columns=repelem(Data.Properties.VariableNames,1,sum(SampleNumbers,1));
-			NumColumns=width(Data);
-			Rows=cell(1,NumColumns);
-			for C=1:NumColumns
-				Rows{C}=repelem(Data.Properties.RowNames,SampleNumbers(:,C));
-			end
-			Rows=vertcat(Rows{:});
-			if NoCompareGroups
-				P=UniExp.TabularAnovaN(vertcat(Data{:,:}{:}),table(Columns(:),Rows(:),'VariableNames',Data.Properties.DimensionNames),Display=false,Model='full');
+		else
+			if ShouldDrawPLines
+				[Optional.ScatterLines,PLineAnchors]=CellSwarm(Ax,Xs,DataCell,ObjectIndependence,NumSamples,XJitterWidth);
 			else
-				[MultiCompare,P]=UniExp.TabularAnovaN(vertcat(Data{:,:}{:}),table(Rows(:),Columns(:),'VariableNames',Data.Properties.DimensionNames),Display=false,Model='full',Comparison=CompareGroup.GroupPair);
+				[Optional.ScatterLines]=CellSwarm(Ax,Xs,DataCell,ObjectIndependence,NumSamples,XJitterWidth);
 			end
+		end
+	elseif iscell(Data)
+		if ShouldDrawPLines
+			[Optional.ScatterLines,PLineAnchors]=CellSwarm(Ax,Xs,Data,ObjectIndependence,NumSamples,XJitterWidth);
+		else
+			[Optional.ScatterLines]=CellSwarm(Ax,Xs,Data,ObjectIndependence,NumSamples,XJitterWidth);
+		end
+	elseif isstruct(Data)
+		DataCell=struct2cell(Data);
+		if ShouldDrawPLines
+			[Optional.ScatterLines,PLineAnchors]=CellSwarm(Ax,Xs,DataCell,ObjectIndependence,NumSamples,XJitterWidth);
+		else
+			[Optional.ScatterLines]=CellSwarm(Ax,Xs,DataCell,ObjectIndependence,NumSamples,XJitterWidth);
+		end
+	else
+		if isa(Data,'MATLAB.DataTypes.NDTable')
+			Ys=Data.Data;
+		else
+			Ys=Data;
+		end
+		if ShouldDrawPLines
+			PLineAnchors=table;
+		end
+		if LinkParallel
+			if ObjectIndependence.Sample
+				Optional.ScatterLines=reshape(TypedLinePatch(Xs(:),reshape(Ys,NumSamples,[]).'),1,1,[]);
+				if ShouldDrawPLines
+					PLineAnchors.Index=reshape(1:NumCompare*NumParallel,NumCompare,NumParallel);
+					[Value,Index]=min(Ys,[],1);
+					PLineAnchors.ObjectMin=reshape(Optional.ScatterLines(Index),NumCompare,NumParallel);
+					PLineAnchors.ValueMin=reshape(Value,NumCompare,NumParallel);
+					[Value,Index]=max(Ys,[],1);
+					PLineAnchors.ObjectMax=reshape(Optional.ScatterLines(Index),NumCompare,NumParallel);
+					PLineAnchors.ValueMax=reshape(Value,NumCompare,NumParallel);
+				end
+			else
+				Xs=repmat([Xs(:);missing],1,NumSamples);
+				Ys=reshape(permute(Ys,[2,3,1]),[],NumSamples);
+				Ys(end+1,:)=missing;
+				Optional.ScatterLines=TypedLinePatch(Xs(:),Ys(:));
+				if ShouldDrawPLines
+					[Value,Index]=min(Ys,[],2,'linear');
+					PLineAnchors.IndexMin=reshape(Index(1:end-1),NumCompare,NumParallel);
+					PLineAnchors.ValueMin=reshape(Value(1:end-1),NumCompare,NumParallel);
+					[Value,Index]=max(Ys,[],2,'linear');
+					PLineAnchors.IndexMax=reshape(Index(1:end-1),NumCompare,NumParallel);
+					PLineAnchors.ValueMax=reshape(Value(1:end-1),NumCompare,NumParallel);
+					PLineAnchors.Object(:)=Optional.ScatterLines;
+				end
+			end
+		else
+			CompareIndex=1:NumCompare;
+			if ObjectIndependence.Sample
+				if ObjectIndependence.Parallel
+					Optional.ScatterLines=reshape(TypedLinePatch(repmat(Xs,1,NumSamples),reshape(permute(Ys,[2,3,1]),NumCompare,[])),1,NumParallel,NumSamples);
+					if ShouldDrawPLines
+						PLineAnchors.Index=repmat(CompareIndex.',1,NumParallel);
+						[Value,Index]=min(Ys,[],1);
+						PLineAnchors.ObjectMin=reshape(Optional.ScatterLines(reshape((Index-1)*NumParallel,NumCompare,NumParallel)+(1:NumParallel)),NumCompare,NumParallel);
+						PLineAnchors.ValueMin=permute(Value,[2,3,1]);
+						[Value,Index]=max(Ys,[],1);
+						PLineAnchors.ObjectMax=reshape(Optional.ScatterLines(reshape((Index-1)*NumParallel,NumCompare,NumParallel)+(1:NumParallel)),NumCompare,NumParallel);
+						PLineAnchors.ValueMax=permute(Value,[2,3,1]);
+					end
+				else
+					Xs(end+1,:)=missing;
+					Ys(:,end+1,:)=missing;
+					Optional.ScatterLines=reshape(TypedLinePatch(Xs(:),Ys(:,:).'),1,1,[]);
+					if ShouldDrawPLines
+						PLineAnchors.Index=reshape(1:numel(Xs),size(Xs));
+						PLineAnchors.Index(end,:)=[];
+						[Value,Index]=min(Ys,[],1);
+						PLineAnchors.ObjectMin=reshape(Optional.ScatterLines(Index(:,CompareIndex,:)),NumCompare,NumParallel);
+						PLineAnchors.ValueMin=reshape(Value(:,CompareIndex,:),NumCompare,NumParallel);
+						[Value,Index]=max(Ys,[],1);
+						PLineAnchors.ObjectMax=reshape(Optional.ScatterLines(Index(:,CompareIndex,:)),NumCompare,NumParallel);
+						PLineAnchors.ValueMax=reshape(Value(:,CompareIndex,:),NumCompare,NumParallel);
+					end
+				end
+			else
+				Xs(end+1,:)=missing;
+				Ys(:,end+1,:)=missing;
+				if ObjectIndependence.Parallel
+					Optional.ScatterLines=TypedLinePatch(repmat(Xs,NumSamples,1),reshape(permute(Ys,[2,1,3]),[],NumParallel));
+					if ShouldDrawPLines
+						PLineAnchors.Object=repmat(Optional.ScatterLines,NumCompare,1);
+						[Value,Index]=min(Ys,[],1);
+						PLineAnchors.IndexMin=reshape((Index(:,CompareIndex,:)-1)*(NumCompare+1)+CompareIndex,NumCompare,NumParallel);
+						PLineAnchors.ValueMin=reshape(Value(:,CompareIndex,:),NumCompare,NumParallel);
+						[Value,Index]=max(Ys,[],1);
+						PLineAnchors.IndexMax=reshape((Index(:,CompareIndex,:)-1)*(NumCompare+1)+CompareIndex,NumCompare,NumParallel);
+						PLineAnchors.ValueMax=reshape(Value(:,CompareIndex,:),NumCompare,NumParallel);
+					end
+				else
+					Ys=permute(Ys,[2,3,1]);
+					Optional.ScatterLines=TypedLinePatch(repmat(Xs(:),NumSamples,1),Ys(:));
+					if ShouldDrawPLines
+						[Value,Index]=min(Ys,[],3,'linear');
+						PLineAnchors.IndexMin=Index(CompareIndex,:);
+						PLineAnchors.ValueMin=Value(CompareIndex,:);
+						[Value,Index]=max(Ys,[],3,'linear');
+						PLineAnchors.IndexMax=Index(CompareIndex,:);
+						PLineAnchors.ValueMax=Value(CompareIndex,:);
+						PLineAnchors.Object(:)=Optional.ScatterLines;
+					end
+				end
+			end
+		end
+	end
+elseif ShouldDrawPLines
+	PLineAnchors=table;
+	PLineAnchors.ValueMin=Mean-Negative;
+	PLineAnchors.ValueMin(ismissing(PLineAnchors.ValueMin))=0;
+	PLineAnchors.ValueMax=Mean+Positive;
+	PLineAnchors.ValueMax(ismissing(PLineAnchors.ValueMax))=0;
+	if isscalar(ErrorBars)
+		PLineAnchors.Index=reshape(1:NumCompare*NumParallel,NumCompare,NumParallel);
+		PLineAnchors.Object(:)=ErrorBars;
+	elseif iscolumn(ErrorBars)
+		PLineAnchors.Object=ErrorBars;
+		PLineAnchors.Index=repmat(1:NumParallel,NumCompare,1);
+	elseif isrow(ErrorBars)
+		PLineAnchors.Object=repmat(ErrorBars,NumCompare,1);
+		PLineAnchors.Index(:)=1:NumCompare;
+	else
+		PLineAnchors.Object=ErrorBars;
 	end
 end
+
 LegendAvoid=Bars;
-if NoCompareGroups
-	if nargout>1&&~Table2D
-		if HasGroupNames
-			MultiCompare=table('Size',[0,2],'VariableTypes',["string","double"],'VariableNames',["GroupPair","PValue"]);
+%算统计量、画P值线
+warning off stats:multcompare:IgnoringRandomEffects
+if HasCompareGroups
+	if istabular(Data)
+		if isreal(Data{:,1})
+			if iscolumn(Data{:,1})
+				if numel(Data)==2
+					[~,options.CompareGroups.PValue(:)]=ttest(Data{:,1},Data{:,2});
+					if ShouldDrawPLines
+						Descriptors=GeneratePLineDescriptors(GroupPairNumeralize(options.CompareGroups.GroupPair,XNames),PLineAnchors);
+					end
+				else
+					[~,~,MultiCompare]=anova2(Data{:,:},1,'off');
+					MultiCompare=multcompare(MultiCompare,Display='off');
+					GroupPair=GroupPairNumeralize(options.CompareGroups.GroupPair,XNames);
+					[~,Index]=ismember(GroupPair,MultiCompare(:,1:2),'rows');
+					options.CompareGroups.PValue=MultiCompare(Index,6);
+					if ShouldDrawPLines
+						Descriptors=GeneratePLineDescriptors(GroupPair,PLineAnchors);
+					end
+				end
+			else
+				%table(:,:)real不支持P值计算
+				if CompareParallel
+					[CompareNames,ParallelNames]=deal(GetRowNamesOrIndex(Data),Data.Properties.VariableNames);
+				else
+					[ParallelNames,CompareNames]=deal(GetRowNamesOrIndex(Data),Data.Properties.VariableNames);
+				end
+				if ShouldDrawPLines
+					Descriptors=GeneratePLineDescriptors(GroupPairNumeralize(options.CompareGroups.GroupPair,CompareNames,ParallelNames),PLineAnchors);
+				end
+			end
 		else
-			MultiCompare=table('Size',[0,2],'VariableTypes',["uint8","double"],'VariableNames',["GroupPair","PValue"]);
+			if numel(Data)==2
+				[~,options.CompareGroups.PValue(:)]=ttest2(DataCell{:});
+				if ShouldDrawPLines
+					Descriptors=GeneratePLineDescriptors(GroupPairNumeralize(options.CompareGroups.GroupPair,Data.Properties.RowNames,Data.Properties.VariableNames),PLineAnchors);
+				end
+			else
+				ParallelNames=Data.Properties.VariableNames;%画Legend用
+				[Parallel,Compare]=meshgrid(ParallelNames,GetRowNamesOrIndex(Data));
+				options.CompareGroups.PValue=UniExp.TabularAnovaN([DataCell{:}],table(repelem(Compare(:),NumSamples),repelem(Parallel(:),NumSamples),'VariableNames',["Compare","Parallel"]),Comparison=GroupPairTabularize(options.CompareGroups.GroupPair,Data.Properties.RowNames,ParallelNames),Display=false).PValue;
+				if ShouldDrawPLines
+					Descriptors=GeneratePLineDescriptors(GroupPairNumeralize(options.CompareGroups.GroupPair,Data.Properties.RowNames,ParallelNames),PLineAnchors);
+				end
+			end
 		end
-		MultiCompare.Properties.DimensionNames(1)="分组对";
+	elseif iscell(Data)
+		if numel(Data)==2
+			[~,options.CompareGroups.PValue(:)]=ttest2(Data{:});
+		else
+			[Parallel,Compare]=meshgrid(1:NumParallel,1:NumCompare);
+			options.CompareGroups.PValue=UniExp.TabularAnovaN([Data{:}],table(repelem(Compare(:),NumSamples(:)),repelem(Parallel(:),NumSamples(:)),'VariableNames',["Compare","Parallel"]),Comparison=GroupPairTabularize(options.CompareGroups.GroupPair),Display=false).PValue;
+		end
+		if ShouldDrawPLines
+			Descriptors=GeneratePLineDescriptors(GroupPairNumeralize(options.CompareGroups.GroupPair),PLineAnchors);
+		end
+	elseif isstruct(Data)
+		if numel(DataCell)==2
+			[~,options.CompareGroups.PValue(:)]=ttest2(DataCell{:});
+		else
+			options.CompareGroups.PValue=UniExp.TabularAnovaN([DataCell{:}],table(repelem(XNames,NumSamples),'VariableNames',"Compare"),Comparison=GroupPairTabularize(options.CompareGroups.GroupPair,XNames),Display=false).PValue;
+		end
+		if ShouldDrawPLines
+			Descriptors=GeneratePLineDescriptors(GroupPairNumeralize(options.CompareGroups.GroupPair,XNames),PLineAnchors);
+		end
+	else
+		if isreal(Data)
+			DataTensor=Data;
+			CompareNames=1:NumCompare;
+			ParallelNames=1:NumParallel;
+			CPNames={};
+		else
+			DataTensor=Data.Data;
+			CPNames=Data.Dimensions.IndexNames(2:3);
+			[CompareNames,ParallelNames]=CPNames{:};
+		end
+		if NumCompare*NumParallel==2
+			[~,options.CompareGroups.PValue(:)]=ttest(DataTensor(:,1),DataTensor(:,2));
+		else
+			[Sample,Compare,Parallel]=ndgrid(1:NumSamples,CompareNames,ParallelNames);
+			options.CompareGroups.PValue=UniExp.TabularAnovaN(DataTensor(:),table(Sample(:),Compare(:),Parallel(:),'VariableNames',["Sample","Compare","Parallel"]),Random="Sample",Comparison=GroupPairTabularize(options.CompareGroups.GroupPair,CPNames{:}),Display=false,Model=array2table([0,1,0;0,0,1;0,1,1;1,0,0],VariableNames=["Sample","Compare","Parallel"])).PValue;
+		end
+		if ShouldDrawPLines
+			Descriptors=GeneratePLineDescriptors(GroupPairNumeralize(options.CompareGroups.GroupPair,CPNames{:}),PLineAnchors);
+		end
+	end
+	if ShouldDrawPLines
+		HasColumns=ismember(["PValue","PLineOffset"],options.CompareGroups.Properties.VariableNames);
+		if HasColumns(1)
+			if options.PAnnotationRanges.UpperBound(end)==1
+				options.PAnnotationRanges.UpperBound(end)=2;
+			end
+			options.CompareGroups.PValue(ismissing(options.CompareGroups.PValue))=1;
+			Logical=options.CompareGroups.PValue<options.PAnnotationRanges.UpperBound.';
+			Logical(:,end+1)=~Logical(:,end);
+			Logical(:,2:end-1)=Logical(:,2:end-1)&~Logical(:,1:end-2);
+			[~,Index]=max(Logical,[],2);
+			Descriptors.Text=options.PAnnotationRanges.Annotation(Index);
+			Logical=ismissing(Descriptors.Text);
+			Descriptors.Text(Logical)="p="+MATLAB.SignificantFixedpoint(options.CompareGroups.PValue(Logical),2);
+			Logical=Descriptors.Text~="";
+			[Lines,Texts]=MATLAB.Graphics.PLine(Descriptors(Logical,:));
+
+		else
+			Descriptors.Text(:)=string(missing);%text函数不支持missing类型
+			[Lines,Texts]=MATLAB.Graphics.PLine(Descriptors);
+		end
+		set(Texts,FontName='Arial');
+		if HasColumns(2)
+			PLineOffset=options.CompareGroups.PLineOffset;
+			options.CompareGroups.PLineOffset=[];
+			if HasColumns(1)
+				PLineOffset=PLineOffset(Logical);
+			end
+			for C=1:height(options.CompareGroups)
+				Lines(C).YData=Lines(C).YData+PLineOffset(C);
+				Texts(C).Position(2)=Texts(C).Position(2)+PLineOffset(C);
+			end
+		end
+		PLines=[Lines,Texts];
+		if HasColumns(1)
+			RealPLines=gobjects(height(Logical),2);
+			RealPLines(Logical,:)=PLines;
+			PLines=RealPLines;
+		end
+		options.CompareGroups{:,["PLine","PText"]}=PLines;
+		LegendAvoid=[LegendAvoid(:);PLines(:)];
+	end
+end
+Optional.CompareGroups=options.CompareGroups;
+if exist('CompareNames','var')&&~isscalar(CompareNames)&&~isnumeric(CompareNames)
+	Optional.Legend=legend(Bars,CompareNames,Location=MATLAB.Graphics.OptimizedLegendLocation(LegendAvoid));
+end
+end
+function [MinValue,MinIndex,MaxValue,MaxIndex]=TableBoundsSingleIndex(Data)
+IndexBase=varfun(@numel,Data,OutputFormat='uniform');
+IndexBase=cumsum(IndexBase(1:end-1));
+[MinValue,MinIndex]=MATLAB.DataTypes.VarFun(@(Y)min(Y,[],2,'linear'),Data);
+MinIndex{:,2:end}=MinIndex{:,2:end}+IndexBase;
+[MaxValue,MaxIndex]=MATLAB.DataTypes.VarFun(@(Y)max(Y,[],2,'linear'),Data);
+MaxIndex{:,2:end}=MaxIndex{:,2:end}+IndexBase;
+end
+function [ScatterLines,PLineAnchors]=CellSwarm(Ax,Xs,Ys,ObjectIndependence,NumSamples,XJitterWidth)
+HasCompareGroups=nargout>1;
+if HasCompareGroups
+	PLineAnchors=table;
+	[PLineAnchors.ValueMin,PLineAnchors.IndexMin]=cellfun(@min,Ys);
+	[PLineAnchors.ValueMax,PLineAnchors.IndexMax]=cellfun(@max,Ys);
+end
+if ObjectIndependence.Compare
+	if ObjectIndependence.Parallel
+		ScatterLines=arrayfun(@(X,Y)swarmchart(Ax,X,Y{:}),Xs,Ys,XJitterWidth=XJitterWidth);
+		if HasCompareGroups
+			PLineAnchors.Object=ScatterLines;
+		end
+	else
+		for C=height(Ys):-1:1
+			ScatterLines(C,1)=swarmchart(Ax,repelem(Xs(C,:),NumSamples(C,:)),[Ys{C,:}],XJitterWidth=XJitterWidth);
+		end
+		if HasCompareGroups
+			IndexBase=cumsum(NumSamples(:,1:end-1),2);
+			PLineAnchors.IndexMin(:,2:end)=PLineAnchors.IndexMin(:,2:end)+IndexBase;
+			PLineAnchors.IndexMax(:,2:end)=PLineAnchors.IndexMax(:,2:end)+IndexBase;
+			PLineAnchors.Object=ScatterLines;
+		end
 	end
 else
-	if Table2D
-		Descriptors=CompareGroup.GroupPair(:,Data.Properties.DimensionNames);
-		[~,Index1]=ismember(Descriptors{:,1},Data.Properties.RowNames);
-		[~,Index2]=ismember(Descriptors{:,2},Data.Properties.VariableNames);
-		IndexAB=Index1+(Index2-1)*height(Data);
-		Descriptors{:,["ObjectA","ObjectB"]}=ErrorBars.Object(IndexAB);
-		Descriptors{:,["IndexA","IndexB"]}=ErrorBars.Index(IndexAB);
+	if ObjectIndependence.Parallel
+		for P=width(Ys):-1:1
+			ScatterLines(1,P)=swarmchart(Ax,repelem(Xs(:,P),NumSamples(:,P)),[Ys{:,P}],XJitterWidth=XJitterWidth);
+		end
+		if HasCompareGroups
+			IndexBase=cumsum(NumSamples(1:end-1,:),1);
+			PLineAnchors.IndexMin(2:end,:)=PLineAnchors.IndexMin(2:end,:)+IndexBase;
+			PLineAnchors.IndexMax(2:end,:)=PLineAnchors.IndexMax(2:end,:)+IndexBase;
+			PLineAnchors.Object=repmat(ScatterLines,height(PLineAnchors),1);
+		end
 	else
-		if HasGroupNames
-			[MultiCompare,~,~,CompareGN]=multcompare(Stats,Display='off');
-			if isreal(CompareGroup.GroupPair)
-				NumericGroupPair=CompareGroup.GroupPair;
-				GroupPair=GroupNames(NumericGroupPair);
-			else
-				GroupPair=CompareGroup.GroupPair;
-				[~,NumericGroupPair]=ismember(GroupPair,GroupNames);
-			end
-			[~,GroupRow]=ismember(GroupPair,CompareGN);
-			Unfound=GroupPair(~GroupRow);
-			if~isempty(Unfound)
-				UniExp.Exception.Group_name_not_found.Throw(Unfound);
-			end
-			[~,GroupRow]=ismember(sort(GroupRow,2),MultiCompare(:,1:2),'rows');
-		else
-			MultiCompare=multcompare(Stats,Display='off');
-			GroupPair=CompareGroup.GroupPair;
-			[~,GroupRow]=ismember(sort(GroupPair,2),MultiCompare(:,1:2),'rows');
-			NumericGroupPair=GroupPair;
+		ScatterLines=swarmchart(Ax,repelem(Xs(:),NumSamples(:)),[Ys{:}],XJitterWidth=XJitterWidth);
+		if HasCompareGroups
+			IndexBase=cumsum(NumSamples(1:end-1));
+			PLineAnchors.IndexMin(2:end)=PLineAnchors.IndexMin(2:end)+IndexBase;
+			PLineAnchors.IndexMax(2:end)=PLineAnchors.IndexMax(2:end)+IndexBase;
+			PLineAnchors.Object(:)=ScatterLines;
 		end
-		PValue=MultiCompare(GroupRow,6);
-		MultiCompare=table(GroupPair,PValue);
-		MultiCompare.Properties.DimensionNames(1)="分组对";
-		Descriptors=table;
-		Descriptors{:,["ObjectA","ObjectB"]}=[ErrorBars.Object(NumericGroupPair(:,1)),ErrorBars.Object(NumericGroupPair(:,2))];
-		Descriptors{:,["IndexA","IndexB"]}=[ErrorBars.Index(NumericGroupPair(:,1)),ErrorBars.Index(NumericGroupPair(:,2))];
 	end
-	Logical=MultiCompare.PValue<AsteriskThreshold;
-	Descriptors.Text(Logical)="＊";
-	Logical=~Logical;
-	Descriptors.Text(Logical)="p="+MATLAB.SignificantFixedpoint(MultiCompare.PValue(Logical),2);
-	[Lines,Texts]=MATLAB.Graphics.PLine(Descriptors);
-	HasPLineOffset=any(CompareGroup.Properties.VariableNames=="PLineOffset");
-	for P=1:height(CompareGroup)
-		if HasPLineOffset
-			Lines(P).YData=Lines(P).YData+CompareGroup.PLineOffset(P);
-			Texts(P).Position(2)=Texts(P).Position(2)+CompareGroup.PLineOffset(P);
-		end
-		%＊符号需要特殊字体才能正确显示
-		Texts(P).FontName='Arial';
-	end
-	PLines=[Lines,Texts];
-	MultiCompare{:,["PLine","PText"]}=PLines;
-	Optional.MultiCompare=MultiCompare;
-	LegendAvoid=[LegendAvoid(:);PLines(:)];
 end
-if Table2D
-	Optional.Legend=legend(Bars,Data.Properties.VariableNames,Location=MATLAB.Graphics.OptimizedLegendLocation(LegendAvoid));
+end
+function RowNI=GetRowNamesOrIndex(Table)
+RowNI=Table.Properties.RowNames;
+if isempty(RowNI)
+	RowNI=1:height(Table);
+end
+end
+function CompareGroups=GenerateParallel12CompareGroups(NumParallel)
+if NumParallel==1
+	CompareGroups=table(1:2,'VariableNames',"GroupPair");
+else
+	[Compare,Parallel]=meshgrid(1:2,1:NumParallel);
+	CompareGroups=table(cat(3,Compare,Parallel),'VariableNames',"GroupPair");
+end
+end
+function Descriptors=GeneratePLineDescriptors(NumericGroupPair,PLineAnchors)
+Descriptors=table;
+[NumGroups,NumDimensions]=size(NumericGroupPair,1,3);
+UnstableColumns=["IndexMin","IndexMax","ObjectMin","ObjectMax"];
+BackupColumns=["Index","Index","Object","Object"];
+LackColumns=~ismember(["Index",UnstableColumns],PLineAnchors.Properties.VariableNames);
+if LackColumns(1)
+	PLineAnchors.Index(:)=1;
+end
+for C=1:4
+	if LackColumns(C+1)
+		PLineAnchors.(UnstableColumns(C))=PLineAnchors.(BackupColumns(C));
+	end
+end
+switch NumDimensions
+	case 1
+		if~iscolumn(PLineAnchors.IndexMax)
+			UniExp.Exception.Dimensions_of_GroupPair_and_Data_does_not_match.Throw("Data包含平行分组，而GroupPair没有指定平行分组标识");
+		end
+		for G=NumGroups:-1:1
+			MinValue=min(PLineAnchors.ValueMin(NumericGroupPair(G,1:2)));
+			MaxValue=max(PLineAnchors.ValueMax(NumericGroupPair(G,1:2)));
+			if MinValue>=0||(MaxValue>0&&MaxValue<=abs(MinValue))
+				Descriptors(G,["IndexA","ObjectA"])=PLineAnchors(NumericGroupPair(G,1),["IndexMax","ObjectMax"]);
+				Descriptors(G,["IndexB","ObjectB"])=PLineAnchors(NumericGroupPair(G,2),["IndexMax","ObjectMax"]);
+			else
+				Descriptors(G,["IndexA","ObjectA"])=PLineAnchors(NumericGroupPair(G,1),["IndexMin","ObjectMin"]);
+				Descriptors(G,["IndexB","ObjectB"])=PLineAnchors(NumericGroupPair(G,2),["IndexMin","ObjectMin"]);
+			end
+		end
+	case 2
+		ColumnWidths=varfun(@width,PLineAnchors(:,UnstableColumns),OutputFormat='uniform');
+		NumParallel=max(ColumnWidths);
+		for C=1:4
+			if ColumnWidths(C)<NumParallel
+				PLineAnchors.(UnstableColumns(C))=repmat(PLineAnchors.(UnstableColumns(C)),1,NumParallel);
+			end
+		end
+		try
+			for G=NumGroups:-1:1
+				MinValue=min([PLineAnchors.ValueMin(NumericGroupPair(G,1,1),NumericGroupPair(G,1,2)),PLineAnchors.ValueMin(NumericGroupPair(G,2,1),NumericGroupPair(G,2,2))]);
+				MaxValue=min([PLineAnchors.ValueMax(NumericGroupPair(G,1,1),NumericGroupPair(G,1,2)),PLineAnchors.ValueMax(NumericGroupPair(G,2,1),NumericGroupPair(G,2,2))]);
+				if MinValue>=0||(MaxValue>0&&MaxValue<=abs(MinValue))
+					Descriptors.IndexA(G)=PLineAnchors.IndexMax(NumericGroupPair(G,1,1),NumericGroupPair(G,1,2));
+					Descriptors.ObjectA(G)=PLineAnchors.ObjectMax(NumericGroupPair(G,1,1),NumericGroupPair(G,1,2));
+					Descriptors.IndexB(G)=PLineAnchors.IndexMax(NumericGroupPair(G,2,1),NumericGroupPair(G,2,2));
+					Descriptors.ObjectB(G)=PLineAnchors.ObjectMax(NumericGroupPair(G,2,1),NumericGroupPair(G,2,2));
+				else
+					Descriptors.IndexA(G)=PLineAnchors.IndexMin(NumericGroupPair(G,1,1),NumericGroupPair(G,1,2));
+					Descriptors.ObjectA(G)=PLineAnchors.ObjectMin(NumericGroupPair(G,1,1),NumericGroupPair(G,1,2));
+					Descriptors.IndexB(G)=PLineAnchors.IndexMin(NumericGroupPair(G,2,1),NumericGroupPair(G,2,2));
+					Descriptors.ObjectB(G)=PLineAnchors.ObjectMin(NumericGroupPair(G,2,1),NumericGroupPair(G,2,2));
+				end
+			end
+		catch ME
+			if ME.identifier=="MATLAB:badsubscript"
+				MaxSpecified=max(NumericGroupPair(:,:,2),[],'all');
+				MaxAllowed=size(PLineAnchors.ValueMin,2);
+				if MaxSpecified>MaxAllowed
+					UniExp.Exception.Dimensions_of_GroupPair_and_Data_does_not_match.Throw(sprintf('Data只有%u个平行分组，CompareGroups却指定要比较第%u个平行分组',MaxAllowed,MaxSpecified));
+				end
+				MaxSpecified=max(NumericGroupPair(:,:,1),[],'all');
+				MaxAllowed=size(PLineAnchors.ValueMin,1);
+				if MaxSpecified>MaxAllowed
+					UniExp.Exception.Dimensions_of_GroupPair_and_Data_does_not_match.Throw(sprintf('Data只有%u个对照分组，CompareGroups却指定要比较第%u个对照分组',MaxAllowed,MaxSpecified));
+				end
+				ME.rethrow;
+			end
+		end
+end
+end
+function Numeric=GroupPairNumeralize(GroupPair,CompareNames,ParallelNames)
+if isstring(GroupPair)
+	[~,Numeric]=ismember(GroupPair(:,:,1),CompareNames);
+	if size(GroupPair,3)>1
+		[~,Numeric(:,:,2)]=ismember(GroupPair(:,:,2),ParallelNames);
+	end
+elseif istabular(GroupPair)
+	if isstring(GroupPair{:,1})
+		[~,Numeric]=ismember(GroupPair{:,1},CompareNames);
+	else
+		Numeric=GroupPair{:,1};
+	end
+	if width(GroupPair)>1
+		if isstring(GroupPair{:,2})
+			[~,Numeric(:,:,2)]=ismember(GroupPair{:,2},ParallelNames);
+		else
+			Numeric(:,:,2)=GroupPair{:,2};
+		end
+	end
+else
+	Numeric=GroupPair;
+end
+end
+function Tabular=GroupPairTabularize(GroupPair,CompareNames,ParallelNames)
+if istabular(GroupPair)
+	Tabular=GroupPair;
+	if width(GroupPair)>1
+		Tabular.Properties.VariableNames=["Compare","Parallel"];
+	else
+		Tabular.Properties.VariableNames="Compare";
+	end
+else
+	if size(GroupPair,3)>1
+		Tabular=table(GroupPair(:,:,1),GroupPair(:,:,2),'VariableNames',["Compare","Parallel"]);
+	else
+		Tabular=table(GroupPair,'VariableNames',"Compare");
+	end
+end
+if nargin>1&&isreal(Tabular.Compare)
+	Tabular.Compare=reshape(CompareNames(Tabular.Compare),size(Tabular.Compare));
+end
+if nargin>2&&isreal(Tabular.Parallel)
+	Tabular.Parallel=reshape(ParallelNames(Tabular.Parallel),size(Tabular.Parallel));
 end
 end
 
 %[appendix]{"version":"1.0"}
-%---
-%[text:image:6ba7]
-%   data: {"align":"baseline","height":344,"src":"data:image\/png;base64,iVBORw0KGgoAAAANSUhEUgAAAiYAAAFYCAIAAADobKA9AAAACXBIWXMAABcSAAAXEgFnn9JSAAAAB3RJTUUH6QcWBiU2GQkNdQAAACR0RVh0U29mdHdhcmUATUFUTEFCLCBUaGUgTWF0aFdvcmtzLCBJbmMuPFjdGAAAACJ0RVh0Q3JlYXRpb24gVGltZQAyMi1KdWwtMjAyNSAxNDozNzo1NLlN5X0AACAASURBVHic7d1\/dBTlvT\/wTyQl2cvvjUEJaYKLG2wRowG6q6A7aDVUu9p4WgOppbVYc\/0R92tNG+Ham4m3nrDosU6D2tArFKqB9PZAL7moubYyW5DOIlC5INZEQhIgVNfdoIALGs33jyc7zP6ezf7efb8Oh7M788wzz\/7IfPb5NU\/O8PAwAQAAxN9FyS4AAABkC4QcAABIEIQcAABIEIQcAABIEIQcAABIEIQcAABIEIQcSCir1arzNn\/+\/JUrV3Z1dSW7aInT39+\/du1at9s9ir2htbe3V1VVuVyu6AoIEC+5yS4AZJ1x48ZVVVVNmTKFPf3HP\/6xffv27du3P\/XUUzfffHNOTk5yi5cAmzZtGhgYGN1egLSGkAOJNmnSpB\/84Ad6vV7ecuLEiUcffdRqtc6cOXPmzJlJLBsAxBUa1iD5pk+f\/rOf\/ezDDz989dVX5Y2HDx9+6KGHysvLWePbk08+OTg4SET\/\/Oc\/77jjjtWrVytvnPHGG28sXLiwu7ubiE6cOPHwww+Xl5eXlZXdeeedO3bs+PLLLwOed3Bw8Mknn5w\/f75Op7v11lv\/+Mc\/nj9\/nojcbrfFYlm1apXNZvvWt75VVla2bNmyAwcOKM949uzZF154gR1rNps7OjqGhobYLkmSFi5cuGfPnieeeKK8vHzWrFl1dXUnTpyQc25tbe3o6Jg9e3Z7e7uyPAH3Dg8PHzp06IEHHpg1a9asWbMeeOCBw4cPq3xjQxSSvVErV65ke8vLyx9++GFWSCJyuVxVVVXr1q1buXLl1772tUceeaS\/v7+qqurll1\/esmXLTTfdxDK02Wy4fQlEZAzP88kuA2SRN998s6ur6zvf+U5BQYFy+8SJEw8fPnzq1CmTyTR27NhDhw79+Mc\/1mq1Foulqqpq7NixL7300scff7xw4cJJkyYdO3ZMkqRvfvOb\/\/Iv\/0JEQ0NDGzdunDZtWlVV1eDgoMViYdfuO++888MPP3zmmWfKy8tnzJjhUxK32\/3444+\/\/fbb999\/\/913301EzzzzTEFBQXl5+dDQ0J\/\/\/GebzbZz586lS5feddddBw8e\/M1vfnPNNdcUFxcTkcPhsFgsu3fvfuCBB5YtW5aTk7N69eovv\/xy\/vz5F1100fHjx\/\/rv\/5r9+7dBQUFdXV1Op1u+\/bt3d3dHMfl5eUVFxefOXNGq9U2NTVdffXVkyZNkouUk5Pjv\/fNN99cvny5Vqv9+c9\/vmjRol27dv3nf\/7nnDlzSkpK\/N\/ed95559ChQ3fccYdGowldyBMnTtx3332Dg4N1dXVLliwpLCzctm3boUOHOI7TaDRut3vbtm2vvPKKXq9\/6KGHysrKSktLt23bJklSV1fXfffdV1lZefDgwS1btixcuLCwsDDWXxPIWGhYg5QwduxYrVb73nvvnT9\/fty4cbt37541a9aqVavY5eyGG24YO3bs3r17z549m5eXd9NNN7388svvv\/\/+xRdfTEQOh+Ott966\/\/778\/Lyjhw5cvz48fXr15eVlRHRvHnzzpw58\/e\/\/\/3666+\/6CKvOv3x48f37du3atWqhQsXEtGCBQs+\/\/zzd9999+zZsyzl6dOnn3vuOXnvo48++rvf\/e7KK68cP378q6+++tFHH\/3+979nEchkMn3jG9\/4xS9+sXjx4q997WtEdPbs2R\/84Ac\/\/elPc3Nzb7zxxsLCwpaWlpMnT+r1+vLy8uLi4osuuujaa6\/VaDTKIuXm5vrsHRwcfP7552+44Ybm5ubx48cT0aJFi372s5+99NJLV199NdsSTOhCHjx4cHh4ePXq1ayF02QyFRYWrl279qOPPpK72QwGw8qVKydOnEhEbEiCVqttaWm59NJLiWj27Nn33HPP\/\/3f\/7GXDKAGQg6khLFjx8pXOiK677777rvvPvlpbm7u5Zdf\/uabb7KGL51ON3v27L\/+9a8GgyEnJ2f\/\/v3nz5+fM2cOEU2aNGloaGjdunW1tbWlpaUTJ05cu3ZtwDNOmDChoKBg\/fr1Wq22rKwsNzdXrvGz0WIcx82dO1dOfNNNNz3\/\/PMOhyMnJ+ett9669NJLjxw50tvbyxI4HI7PPvtMef297rrrcnNH\/r5KS0sHBgacTqeyB0uN3t7egwcPCoIgR5dJkyaZzeYnnniit7f3yiuvDHbg2bNnQxdy8eLFixcvVh5SVlZ2\/vx59g4zer2exRvZNddcc8kll7DHBQUFhYWFcuYAaiDkQEo4f\/78hx9+qNwyPDx86tSp3t7e999\/\/29\/+9tf\/vKXCRMmnDlzhogmT5587bXX7tixw+l0Tpw4cefOnfPnzy8qKiIivV5\/3333rV69+g9\/+ENBQcHNN9\/8ve99r7y83KeKQ0SXXHLJvffe+8QTT3z729+eMGHC9ddfv2TJkvnz5+fl5bEERUVFylpIaWnpsWPHPvjgg0mTJh0\/fvzAgQM7duzwyfP48ePyYzneRPm25OfnT506VbmxsLDQ6XSytyLEgWoKeebMmSNHjvT399vt9s7OzrDZjhkzJhuGFEL8IORASjh\/\/rzD4SgpKWFX+Z6enhUrVrz11ltf+cpXLr\/88nnz5t166607d+5kiXNychYuXLhx48a+vr6pU6fu3bv3kUceGTt2LBHl5uYuX778rrvuevPNN7du3bp9+\/bNmzfX1dXV1dX5xICcnByz2fzNb35z7969HR0dO3bseOWVV6qqqpqamsaMGROwkLm5ufKu2trahoaGOL4jsRCikA6Ho6mp6ZVXXsnNzZ05c+bXv\/717373u62trQkuIWQbhBxICd3d3X\/\/+99\/9rOfaTSa8+fP\/+Y3v\/nss89ef\/11nU7HflavW7dODjlEpNfrr7nmmt27d8+cOXPs2LEVFRXK3CZMmMAajtxutyAI27dv\/+53v\/vVr37V\/7wajeb666+\/\/vrrh4aG2tvbV61adffdd19xxRVENDg4+Nlnn7FIRkR9fX0lJSWXXnrp2LFjCwsLjxw5cubMmdC9KdHLy8s7d+6cT\/3P4XBMmzZNq9WGODB0IYeHhzdv3vz2229v2rSJjSYgojfeeAMhB+INg6Qh+U6cOPHUU09NmzbthhtuIKKzZ892d3ezwbss3nz88ceSJCkPGT9+\/MKFC3ft2vXKK68sWLBAHjS1ZcuWO+64Q+5gyM\/PDzaeio1527dvH3uam5vrk3LXrl1Hjx5ljwcHB7dv315RUTF16lR26r\/97W\/ysURks9mMRuMbb7wR9ZvhZcaMGXPmzNm6davc3vXxxx93dHRcfvnl06ZNC3Fg6EKeO3fu\/fffv+aaa6688koWb86fP2+z2WJbeAB\/qOVAon388ce\/\/\/3v5cEC7777rs1my8\/Pf+6559hQ5nHjxn3961\/fsGFDXl6ewWDo6+t76aWXPvroI7mXhZk\/f35ra+vhw4fXrFkjN5qVl5efOXPmkUceqa6unjZt2t69ezdu3PjjH\/\/Y\/wI9c+bMqVOn1tfX33333bNmzTp8+PDGjRsrKytZFYeIBgYG\/vVf\/\/Xee+\/VarW\/+93vPvroo8cff5yVYfHixa+88gob4zBv3rz9+\/e3tbXdcMMN3\/jGN9S8A+PGjZMkafv27QaDwb\/u5bP3gQceePDBBx944IGamppz585t2LChp6fnueeemzBhQuizhChkfn7+FVdc8atf\/WrixIm33HLL4ODgpk2burq6YtL\/BBACvmGQaGfPnn3ppZfkp9OnT7\/77rt\/+MMfyhNN8vLy6uvr8\/LyNm7c2NraeuWVVz7yyCOTJ0\/+yU9+MjAwIA\/6+upXvzpnzpyTJ0\/OmjVLzm3mzJlr16791a9+1dzcfPr06csuu+wXv\/iF2Wz2v5gWFhY+88wzzz\/\/\/G9+8xun01lQUPDjH\/942bJlbFYKEd12220LFy5cu3bt8ePHb7nllqeeekou4dSpU1944YV169Zt3rz5ueeemz59Ojt23Lhxat6BW2+9dffu3T\/\/+c8ffPDBRx99NPTeBQsWvPzyy88\/\/7zFYiGiW265xWq1siHgoYUu5I9+9CMiWrdu3aZNm6644orvf\/\/7FRUVdXV1XV1dRqNRzasAGIUcn8nD7e3tu3fvXrVqlTxWp7u7+5577lHe9MlsNisTACSF2+1+7LHH2J0LYjuMiuVMRPieA8SW108\/SZJWrFhhNpuVG51OJxF1dnZGOqUAIK6OHDny9ttvs3n1yS4LAKhyIeRYrdaA41X6+vrmzp3LJjADpIK33nrrjTfeeO21166++uqvf\/3ryS4OAKg1MmLNarV2dHR0dnbW1tb6pOjt7fWZEweQXIODg+vWrSspKamvr8c3EyCN+PblWK3WgYEBuQnb5XItX76cTfBmCdJiBhwAAKSgMCPWnE6nw+EwGo0bNmwgTwRi93VnMclut\/tMmAAAAAgozFRQvV6\/a9cuuVqj1WobGho6OjoOHDjAtkiSZLfb41tGyBR2ux3flgwjCEKyiwBpw263Rzwvp6CgoKioqK+vTx68bzAY2IwBgNDsdrsgCPi2ZBJBEIxGo8FgSHZBIA0IgoCpoAAwKk2eBzzRY0SmJBYF0kaYhjVJknQ6nbK3hk3T8bmLIgBkkSaiHCKeiCciIhsRR7SICDdpg3DChJzy8nKz2Wy1WtmagN3d3fX19WazGdNCAbKUzRNpfIhEnKLqAxBImIY1jUYjCILVap03bx7b0tzcXF1dHf+CQWZCo3\/a47yeGc9535CNJ2pMXFkg7fjOy4kUG6+CDmGArGDzDTkB8Ig6EJggCFgvBwBU45NdAEhzCDkAEFNisgsAKQwhBwBU45JdAEhzCDkAEFN8sgsAKQwhBwCCayJqIlrkmXajZlwA5oRCcLj7AAAE0uRXX+E8\/8TgR4XYBYCQAwABhJjvSZ4eHTHQXlRxICSEHADww4XcKxINK8ISS4y5OKACQg4AeFNzq7QmokaiHXEvC2QYDB8AAG98sgsAmQshBwAiJya7AJCeEHIAwBuX7AJA5kLIAYDI8ckuAKQnhBwA8Ib5nhA3CDkA4IcPuVdMSBkgEyHkAICfRs8qn\/5EVHFg9DAvBwACMRHtwHxPiDGEHAAIzoT5nhBLaFgDAIAEQcgBAIAEQcgBAIAEQcgBAIAEwfABAFChiYg8M3J4jJOGUULIAYCQgi0PyiPwQMTQsAYAwYVYHpTzVH0AVEPIAYDguJB7+YSUATIIQg4ABKFyeVAA1RByACAIPtkFgIyDkAMAURCTXQBIKwg5ABAEl+wCQMZByAGAKPDJLgCkFd+Q097ebrFY3G63cqMkSTqP9vb2BBYPAJIHy4NCrHmFHEmSVqxY4ZNCkqT6+vrOzs6enp7Ozs6WlhZEHYBswYfcKyakDJBBLoQcq9VaU1Pjs9vlclmtVrPZrNfriUiv19fV1W3evNnlciW0mACQFFgeFGJqJORYrdaOjo7Ozs7a2lrlbqfT6XA4TKYL36yKigqHw9HV1ZXQYgJAsrBV2kTFfW54omHEGxiNkXusNTQ0NDQ0+O92Op1EVFBQ4LO9r6\/PaDTGu3AAkCqwPCjEQsS39SwoKCgsLFRusdvtgiDIT41Go8FgiEHRAAAgnSlDAxHZ7fbYD5KWJCnmeQIAQNrxbwyLuJbDeneUWwwGg8ViiapcAACQcQwGg7LRSxCEMLUc1ovDenSUSktLY144AADIbOFDTmFhYV9fn7xl\/\/79hYWFZWVlcS4YAABkmjAhR6vVLlmyZMWKFayHpru7u6WlZcmSJVqtNiHFAwCAzBG+L6e6urq0tFSeJdrc3FxdXR3nUgEAQAbyDTkBZ+cYjcaenp6ElAcAADIW7iQNAAAJgpADAAAJgpADAAAJgpADAAAJEvHdBwAAQmkiIs9SOjxuOA1eEHIAIEaa\/JZ04zzrHSDwABGhYQ0AYsMWZAlRkYjzVH0g6yHkAEAscCH38gkpA6Q8hBwAiJpNRRpUdAAhBwBigE92ASBNIOQAQEKIyS4ApACEHACIGpfsAkCaQMgBgITgk10ASAEIOQAQRBNRE9EiokXhBgg0qsgNU3MAU0EBIIBRTOrkQ9ZjxOjLBJkAtRwA8Da6SZ2NngQBD0QVB4gItRwA8MWF3MsHb0YzEe1QRCyWj5o2N8gaCDkAoKByUmeIQMICD0AgaFgDAAU+2QWAjIaQAwAREpNdAEhbaFgDyHA2m00URZWJOeJM4fr6baJNbFKbYTQ4jjOZMPAgoyDkAGQ4URR5nleZmCc+bMjhiRd5McpSqSoMzyPkZBg0rAHABbyKzhyRRJaSJ14kUSSRwx1vQB2EHADw0hRymYFFtIgnfpiGG6mxkRpNZDKRaQftQOABNdCwBpDhOI5T37DG2MhmEk3+wwRsvI0TuUYxwBBpFnhsnE3k\/A4bLY7jYpUVpIic4eHhaI4XBIGILBZLjMoDACkj4KTOnHBHRXVFgUwmCAJqOQAQhP+kzugnikJ2Q18OAKjGJ7sAkOYQcgAgpsRkFwBSGBrWAJJJEATWIZoWLKcsFgrTcWu325fqliamPNEzGo1tbW3JLkUWQS0HAGJJmJw2ERQSL3zI6e7uXrhwoU7BYrG43e4EFA6ygvqlJyHZ1IQTKV9KQEkgTYVvWHM6nUTU2dmp1+vjXx7IJqNYehKSTZgiWAaDtq3VTKtJZGEg7YQPOX19fXPnzi0uLk5AaSCLhF56ks\/GgbYWiyU9prixz0702y5SmykN+kXsdvvSpWnT25Rhwoec3t7eoqIijUaTgNJAFuFC7uWzMeSkDaz+CaMVJuS4XC5JkiZOnKjT6diW2trahoaG+BcMMhpmFGYArP4JkQsTcpxOp8PhMBqNGzZsICKXy7V8+XKLxbJq1Sq53mO325WjPI1Go8FgiF+JIRPwyS4AAMSfzwQAu90eZsSaXq\/ftWuXXK3RarUNDQ0dHR0HDhwIdogkYbwKxIKY7AIAQHSMRqPPloinghYUFBQVFfX19cl5GQyG9OjzhNTBIaIAZD6DwaBs9MJtPUE1toSKSERRDGKWMxFVJOZHdQpIAJ8vg6h4ShjjDqGECTmSJNXU1LS1tcl1GjZNp6KiIu5FgxQRk9kz\/pmEhctWCgr4ZSC\/LRwCDwQWpi+nvLzcbDZbrVaXy0VE3d3d9fX1ZrMZ00KzRejZM6FWj1SRSQhihOkhAdR\/jmIkXw\/IJmFCjkajEQTBaDTOmzdPp9NVVlbW1dVhkHQW4ULu5WORiT8RP5BTEhdhej4OZYA0p6ovp6GhAWEmG8Vk9ozK26ZxmFGY2kZ3+ztMrgJvGD4AwfGJyoTHhSnl8ckuAGQELF4A0RFTJhNIQWKyCwApBiEHguNSJhNIOi7ZBYCMgJAD0eFTJhNIQXyyCwApBn05qSomUy8TkGfYTBpVXHdYJtEXL5oc4vHmxFtEZY7yBar5HP35nCXmb3LoDNPxM810CDmpJx4Ll0Wap8qZm6K6s\/MhcxNj8ZKjySEdV4qLqMyxeoF8hFFHjEMZVGaYjp9pdkDDWoqJydTLKPNUOeNPVP3X2+g5V8BMKOqXHM2bFo83PN4iKnMMX2CIzzFg\/vLXI+ZvcugMF6XhZ5o1EHJSDBdyL5+QPEOnZ4cMR\/hrka2tIip+bMqZRFo8f9HkEP3ZE48LuZePInFYJhVVW97v6xHbMoTNUIz16SB2EHJSicqpl3HNc3Qz\/lRigWcHUaNnIk70LzmaHOLxhsdbRGWO+QscxdcjFcoQzekgptCXk0r4FMhTRXqbaBNjNOGiUQw\/BTT06dTkEBQ\/+kOTho9b4jhlmAplgJSBkJNuxDhM1I80T5F4kY\/JmTniTGFb6EKeTmUOo3\/Tojk2WcRIyhxR4jhlGPMyhD3dpQk8HSgg5KQSLnxDud1uF2qEMIkUDAcMFgqzgJ4yTzXpY0gkMXzAiDqHYG9apG8OpcKChFwkU\/ojShynDFOhDJAyEHLSjDBZiGipbwMZwqZR5qkmPZ\/Ypo3oTxfsTYv0zSEi5RKHqYuPW+I4ZRjzMoTWSNSa2DOCR87w8HA0xwuCQERYiDpmcsLs112m89liOWUhIuM5I7HrY77vtbXnaE9EeYZNr52iDVPKSLgGXVGeLmwO\/m8aed43y2CYr6587Ej6cgtRLKd3CILA\/oiIyGKxqPpTCvclIeXfdESJ1RhFhqM4JPQszrAZhmSX7EuXLmWPjUZjW1tbVNmBaliIOvXw4WZN3nPhmeWUxeeK2eZus2vsPoFHmCKEuLDWTKtRPmUX1hBqptVMzp8cOk1EBApVPGGKMHlymNOFzsHnBVKg9y30sV7pRSJK9rxCPtyXZNSJY372URyiZhZn6Ay5kK8rxC6IP4ScFNPo+esS\/XaJXhc44zljwOumwW1oc7fZv2WXKi9EHfs5u+E1g3+e9lV2Q77hQvuSjSxbQ12LfdPHiL3Tbng1cJ6WQYvRaFS+lsA5qHyBFP41+h5rMwROL3o+qcQPLlD9JYk4cczPHukhoed48p53O2yGtpB77YFOAQmBhrVUJf\/tcUR04bqm042084Rt\/grQWBEkzwti3gijUqzOG\/YFqjkX731snN+T0TSsydS83tEljvnZVR4S6bsdOsMge+12NKwlBxrWUhibNRkE67kJw39BxpB5xmYN0FGI4XlDv0CV5yLFuZL1nqgU9vWOOnGcMoz5NzB0hjF\/yRA13H0gLYXtcRkNPvZZptx5Iz1XpOkhGnyyCwDxh5CTucQ0yTPVzhvpuSJND9EQk10AiA5CTlryHwkdA1zss0y580Z6rkjTQzS4ZBcA4g8hJ3PxaZJnqp030nNFmh6iwSe7ABAdhJy0JExWcc+bUSz7GPM8iaiJqIloEdGiIP3DcTpvQJGeK5FlA7zbWQAhJ10JU0JGHXFUmfIh90aaZxNRjmfWnqhYPss\/8MT2vKFFeq5I00M0+JB7xYSUAeIJISddCZMF+yp70KU2R\/djMGBuymzVi2ghyNDLhsb2h22k52okoUqwawLNHgyYHqKRyG8CJAPm5aQzjqghplP8uJB7+UgyjzQrNoUi5tMVA4rwXPZ8u3CpYDxnZGPTDQ2GOJYNEvlNgIRDyEl\/sZrvFsNpj6POKpFz9yI8l5QvSZdKFovFYEmHm0mnO8zizFBoWAMPPiWzAoAMgpADkRBTMisASBMIOeDBpWRWAJBBEHIgEnxKZgUAaUJVyJEkSefR3t4e7zJBcsRwIl6QrOwa+4XpRBjwmhFqamrsdqw\/A2qFDzmSJNXX13d2dvb09HR2dra0tCDqZCw+5F4xBlnZ8+0RZwUpTJLicLs\/yFxhQo7L5bJarWazWa\/XE5Fer6+rq9u8ebPLFWa1eUhLMZyIhzl9AOAnTMhxOp0Oh8NkunCFqKiocDgcXV1dcS4YJAmbDyEqFpzniYZHFST8szIRcYg3ANkrzFRQp9NJRAUFBT7b+\/r6jEYVC1NCPMmL6cbRBsX\/MclKsZY2+FAuSp1GEvE9hEwR8d0HCgoKCgsLlVvsdns6\/p0AjELMv+3oe08uSZJw+UoYu90e7Q1vUNcBgPSFK1giGQyGiEMO691RZmEw4JZTiYNfZMllMBgsFksMMxQEAYO+kiu2HyiEFibksF4cp9PJRqzJSktL41goCK6npyfZRYBYslgsuORB9ggzYo313PT19clb9u\/fX1hYWFZWFueCAQBApgkTcrRa7ZIlS1asWMHq\/t3d3S0tLUuWLNFqtQkpHgAAZI6c4eHhsIkkSaqpqWGPm5ubq6ur41wqAADIQKpCDkCsWK1WImpoaEh2QSBayl+i5eXlL774Iho\/ICzcSRoSp729vbW1NdmlgBhob2+vqalpa2vr6enp6ekxGo233357d3d3sssFqQ4hBxLB7XZbLJYVK1YkuyAQA263e\/fu3bW1tfKklp\/85CeFhYX79+9PbsEg9UU7FRQgLLfb\/dhjj\/X39+\/cuXP16tXJLg5ES6PRBJwf1tvbm\/CyQJpByIG4k69Qbrc72WWBuGAzxGfMmJHsgkCqQ8MaAETF7XavWbOmsLDw5ptvTnZZINWhlgMAUfn1r3\/d0dHR1taGEWsQFmo5ADB6Vqu1tbW1ra0N98cENVDLAYDRYKNCWP0G8QZUQsgBgIixeLNv377Ozk6fe\/4ChICGNQCI2K9\/\/et9+\/atX78e8QYigloOAESmu7u7o6NjYGCgsrJSud1sNq9atUqj0SSrYJD6cI81AABIEDSsAQBAgiDkAABAgiDkAABAgiDkAABAgiDkAABAgiDkAABAgiDkAABAgviGnPb2dovFolzXpLu7e+HChToFnwQAAABqeN19QJKkFStWmM1m5Uan00lEuJMSAABE6UItx2q11tTU+Kfo6+ubO3ducXFxAksFAAAZaCTkWK3Wjo6Ozs7O2tpanxS9vb1FRUW4bxIAAERpJOQ0NDTs2rXLv+nM5XJJknT48GG5I8dqtSa8kAAAkAnC3Ena6XQ6HA6j0bhhwwYicrlcy5cvt1gs8v1i7Xa7JEmJKCkAAKS5MIOk9Xr9rl27Ghoa2FOtVtvQ0NDR0XHgwAG2RZIku90e3zJCprDb7fi2ZBhBEJJdBEgbdrs94vVyCgoKioqK+vr65KVnDQaDxWKJddkgA9ntdkEQ8G3JHDYSSDCeMxoaDMkuCqQBQRAwFRQAItdElEPEKR43JbdAkB7ChBxJknQ6nbK3hk3TqaioiG+5ACA12YgWEfF+23miRUS2hJcH0kqYkFNeXm42m61Wq8vlIqLu7u76+nqz2YxpoQBZiicSg+wSPfUegCDC9OVoNBpBEKxW67x589iW5ubm6urq+BcMMpPBgEb\/dNbkG2+M54wB0jQmqjyQbnKGh4ejOZ6NV0GHMEBWyFGXLKqLCmQsDB8AANXQTwNRQ8gBgFhDcIIgEHIAACBBEHIAQB1THFJClkHIAQDVOBVp+DiXAdIZQg4AqOM3QjoADiOkIRSEHAAIp8kzPHo4XEVHjH9hIJ0h5ABAcMpg06iuooObrUFwCDkAEIhPYFJkHwAAIABJREFUsGF4FQeqSQPZKuLFCwAgw9mIRCKRiPfumMFsG4gaajkAoNDk6a3ZEcVAAAQnCAIhBwCIKEhLGkBMIeQAZD2VwQZTQSFq6MsByGLy6DJeXc2GUzFijR91aSDzoZYDkK2aPOGhUUW8Ua48HQKHRjkIBSEHIPtE1G3DEouempAYPPBwqOJAGAg5ANkk0jECrCbEKwawmYh2BAotLA16cSAkhByA7NBEtIiIVHfbhA5OjUTDnuk7Iga5gVoYPgCQBeTKSkQ1m7DrSaNOAxFCLQcgo42i24ZUByeACKGWA5Ch1FdWyHOTGx7BBuILtRyAjCNXVkTVLWkcEUXeJWPz\/ANQByEHILMou23C9rWM+iY38jQd9i8HaxaAKgg5AJlidN02YuQ1m0VBBkkvQo0HwkBfDkD6i6jbhlVH+NF22\/DB73kjEnHqygDZCrUcgHQ2uqmd6tP7Hy6qSAMQBEIOQHqyeQIAH4upnSrxMUoD2QohByANRbSQWqwWwkE\/DUQNIQcgrUQ6RmBRMmbbIDhBEAg5AGlidN02HG6ABikEIQcg5TUphpklrNvGH1YFhaj5hpz29naLxeJ2u5UbJUnSebS3tyeweABZbxQLqVEcajZNqoei8TE9L2QWr5AjSdKKFSt8UkiSVF9f39nZ2dPT09nZ2dLSgqgDkAjRLKQW85LwnpKExqERD0K5EHKsVmtNTY3PbpfLZbVazWazXq8nIr1eX1dXt3nzZpfLldBiAiTPl19+uWPHDrPZrNPpysvLH3vssRMnToQ9yuFwPPHEE+Xl5Tqdzmw2d3R0DA0Nqc22iSiHPvnsk2U\/WKbboPNhtVrlTI4dO\/bNb35Tp9PpNuh0l+l0fTqWPma\/C\/3DnohVQWH0Ru4+YLVaOzo6Ojs7t2zZMjAwIO92Op0Oh8NkutA0W1FR0dLS0tXVZTQaE11YgIQbGhp64YUXWlpaZs6cWVtbOzAwsHXr1rfeeuuFF14oKysLdtTRo0dra2v7+voWL15cVFQkiqLFYnn\/\/ffr6upyc3NDZTvnhbIDZeza7Vzm7PtRX0FBQXFxsTLzSZMmyY\/\/2fzP\/iP908dPv\/jyi5VpJkyYEO0rD3ZHA7YqaJNfdOFRvwEVhr2tWrXq4Ycf\/vTTT9nTv\/3tbwsWLOjq6pITdHV1LViwYPPmzezps88+++yzzw4DZKiDBw9+4xvf+OlPf3r69Gm2ZefOnVddddXKlSvPnTsX8JDPP\/+8qanpqquu2rlzJ9ty+vTpn\/70p1ddddX+\/ftDZVt21cqCleceH8l2z549er1+y5YtgUvGDw\/T8JYfbNHr9Xv27InRy72Q8zCvIqXo+QegwrPPPhvxPdYKCgoKCwuVW+x2uyAI8lOj0WgwGGIQDAGSbXh4eMeOHZ9++mlNTc348ePZRqPReNddd7366qv9\/f2swdnH8ePHbTZbZWXl\/Pnz2Zbx48ffe++9u3btev3116+++moi8s22iYy88a7b7nq18NX+Zf160hNRT08PEflUcVjikfoHT135XdP6pl188cW+aUYnonu1EUamQRjK0EBEdrs99oOkJUmKeZ4AkWLDLCVJstlsrL\/k+uuvf+GFF86ePcsSuFyuqqoq334Sj6qqKpfLdfbs2YMHD+p0upKSEjnn3Nzcq6++emBgoKurK+Cpe3p6jh49WlFRkZeXJ2+cPn36rFmzDh06dPr0aa9sPZ0lucO5V99\/Idvh4eEjR46UlJRceumlF7K2ea1NcLb+7PHjx0tLSwsKCqJ9v+I31A2ymH\/\/S8S1HNa7o9xiMBgsFktU5QKIj9dff33btm1XXXUVx3F79ux56qmn3n777ebmZq1Wm5OTE6AC4VFcXJyTk\/PZZ585HI4ZM2bIVRyGXeI\/+OCDgMeyP5AZM2YoN37lK1+ZMmVKd3f32bNn8\/LyHA7HjNMzxl8ynhqJxJHqgjLbTz\/99OTJkwUFBa+\/\/vrWrVvfeeedgryCJSeXLKtdVjg80szw6aef9vf3f\/WrX924cePWrVuPHj162WWX1dTULFmyZNy4cWrfo0hrNgCqGQwGZaOXIAhhQg77G3A6nT4NCKWlpfEoH0Bs\/fGPf3zqqaduvvnmnJycoaGhlpaWlpaWBQsWLFu2bMqUKS0tLaEPP3r0qMvlUlZxGK1WO23aNJ\/fXrLjx4\/7b8zPz7\/kkkv27dt35syZc+fOuY64Sk6W0L95VSmU2X7yySdHjhz5xz\/+0dPTU1lQyZ3i9sza89z55zr\/3rmmaw0bufDBBx8MDAwcPHjw3XffNZlMt9xyiyiKTz75pM1me\/rpp6dOnRrm3UGwgYQL07DGem76+vrkLfv37y8sLAwxVgcgdVRWVppMppycHCLKzc1dunTpnDlz\/vznP3\/yySdqDh8aGvriiy\/8t+fk5LA8gx0V8JAxY8YQET1HQ2VDXwx\/QTVEK4Nme+bMmby8vO\/ovvOXvX\/55bW\/fHTro5ve3NTc3Nzb2\/vcc8+xydpnzpzJz89\/8MEHX3nllX\/\/939vaGj405\/+9OCDD+7atev3v\/99wGKMQDMaJEmYkKPVapcsWbJixQrWQ9Pd3d3S0rJkyRKtVpuQ4gFEZe7cucoOFa1W+7Wvfa2vr8\/pdKo5PDc3dyROeGPDb0IcFfCQL3Z+QX1ERLlduWO0YbLVt+m3Xr31mb88M5GfyJaUvuiii2677bYbb7xx7969x44dIyKj0bhz585HH31Ufo15eXnf\/\/7358yZ89e\/\/nVwcDBA4RBsIKnC9+VUV1eXlpbKs0Sbm5urq6vjXCqA2PBpAR47duyUKVO++OKLoaEhl8u1fPnyAwcOBDywvLz8xRdfnDRpUsBfVy6X6+TJkz5DN2UBx5idazr3AffBxDkTxzeMz8vLC5NtkCav8ePHX3bZZf\/7v\/8bYi72pEmTZsyYsW\/fvlOnTnmVEM1okAJ8Q05DQ4N\/IqPRyMZrAqSXkydPKp+eP3\/+ww8\/zM\/Pz8\/PVzN8YOzYscXFxf39\/W63W6PRyHtZJemSSy4JeOz06dOJqK+vz2g0km3kJjSfr\/x88NjgxXTxuHHjxowZEyrbhy6hBqJhcrvdYz4bM3bsWJ\/8lXUv1rbmX68aM2bMhY0INpAyIh6xBpBGDh8+bDab5Yvv4ODg+++\/r9PppkyZMn78+LDDB4ho1qxZoigePXpUrpcMDQ3t2bOnqKgoWI9maWmpTqfbt2\/fdw59J++Xeexa33+o\/9173v3e9743YcKEnJycANk2Du1p2VM0vajsQBnpad26db\/85S99GhUGBwcPHDjARk4PDQ39x3\/8x6ZNmzZu3KgcivrBBx8cOnRoZOQ0gg2kGCxeAJnsD3\/4gzxR7Pz58y+\/\/PLBgwdvuukmn0HPISxYsOCiiy56+eWX5REHkiT96U9\/MplM\/iPZmKlTpxpyDZ2bO6V\/SsNfDlMjnTlzZv369Z999hkbO+ebbRNRE0lW6U+FfzLdPpLttddeW1hYuHXrVvnGa+fPn1+3bp0kSWazedq0abm5uTfeeCN7jXLZPvnkk1\/\/+tfHjh37Dn1n4qSJRLgPDaQW1HIgk1188cX333\/\/jTfeyG509t57791111233Xab+hzmzJnzox\/9qKWl5d133+U4bmBg4LXXXisuLv7hD38od9pbrdbW1taRGkkT5fF5P7T8UPpcuu+v9y3+f4vlU9fV1c2ZM8c3W9u73FFu4OqB10q9sr3iiivq6+v\/7d\/+7dZbb\/32t789ceJElsltt922bNkyVm9bsGDB\/fff39LSYrfbKysriaizs\/PkyZP3Dt77rZJvIdhACkLIgUz2k5\/85JJLLlm9enVHR8fs2bOfffbZyspK5Ri2sHJzc+vq6i6\/\/PK1a9e2trZOmDChqqqqrq6Oddh42Ub0j5Gem7LGso0nNra0tLz66qunT5+ePXu2IAjf+ta35Ca+3NzculN1l394+Vrt2tbJrROcvtnm5OR897vfnTFjxvr16\/\/4xz9+\/vnns2fPXr169W233SZ3\/7CyzZkz58UXX3zppZfoS5p7Zm7TbU1cMZfblJA\/bXnBadz5BtTJCTHWUw12Cx3cfQBSjSRJNTU1iRtgqbgPTYwTR3R2SlTNBneShsgJgoC+HIDoRLqQ2qKYLqQmn51Xt2xo9GxEiwKti8MTLVLUewACQcgBGK1Ip1WymgFHtCMWsSHxwYY8pxOD7BKDr94GQEQIOQCjwSorFElLWgzn\/LPc+IQHG3ZqUUUagCAwfAAyUxznL4+u2yYmM2PY1Vz92WOOV5cGnToQBGo5AKpF2m2jbPiK\/tRyj32ybo+GfhqIGmo5kFCLFi0SRTHZpYgOr+7HvpyYIkkf27PHH098o38AtGHYNASGkAMJtWPHjmQXIUJyyxin7jIawwHQSW9G82HD6ACIFkIOQHDJ6rZRBpvUuT2aqDolqjgQBPpyAAIZXbeNGHV1JBX6bHyw4Xlyv1RYatJAtkLIAfAWabBR1oSi\/HWfUsHGJ9IMqxuQzaVAySGFIeQAeIxuaqf69DE8dfwoIw3nKY8ylHIhDxfjVS7IDAg5AES2yLttYhUhUiTYBIw0\/uXBVFCIDkIOZL0mzy\/3iLptMiPYNCmKwaloPeNV5KkmDWQrhBzIYtF02yTsvPGgjDSkup8GU0Ehagg5kJWS1W2T3GAzukgzCghOEATm5UCWYT0NYsJn28T2ZmuRnpqIeGpij3jv7eoEuMVAiBPyTdFPGuU4zmTCBJ9Mg5AD2US+7qu5B0K6BxvFfNImvomXQw0fJL03jjiOOPbARCYb2UQSVQYeXuSjH7rGcVz63asCwkHDGmSHpCyklpRmtECtZ7y6OMMRxxMvkjhMwztoBws5PPE5lMN2NamoGalJA1kLtRzIdJFWMmIyRiDxNRvlPXIogvOyaKSsyogkssATMHHoio6NbCrDG2QnhBzIXE2edSr5BHbbJDjYyJGG84xyDoTn+QtPxJG5NSPBgxsZI66sncitav5svM0U\/C4LJjJ5nQvAG0IOZKjE35EzkcHG5mn340JFGtlIdBE9Ezl5IvK9N7aqfhoVbWaNkQ01gOyCvhzIOIlfSC1hfTY2xSrU7HQ7gpzRpujUyfFEGo5oWDE2ehTDwfgYpYFshVoOZJDEd9vIOUSTSVgq6zQ2Tz1GJCLPpV+M3VICmG0DUUMtBzJCpMsHRF8v8akexWlCJTsLR0REYqA6TZPi9mg8EcWiKhM9BCcIArUcSH8J7raJac1GEARBEHw2Wk5ZLIMWIhKmCPZpdilfog1EG4iIjOeMhnMGImIJ7Bq7lC\/Z8+3SZRL1jaQZ+T9q8rmM54wGt0H9gTVLa6R8KTaFiDOj0djW1pbsUmQRhBxIIPnHb6x+ekcUP+TE4mgLEOdmNMspC7u4C1OEmmkXrtqWUxZSXPeFKQIRKRPEhH+AYfGMiITJgnSpREQ9R3vUZJUu8QYSL3zI6e7uvueeewYGBuQtZrN51apVGo0mngWDzNLk16vMJ3Dii9wXMuqTxjPYKCMNu7izq7\/hnEFZlZHypaWXLo3VSdUEGH\/CFIEVKQQWEQECCh9ynE4nEXV2dur1+viXBzKOzVOx8MF7wkCkFY5RjxEYXUta\/IJNE5FIFtEiTBFYRCEiyylLm7uNYl2VGV2A8SdMDhNy7Bq7MBkhB4IKH3L6+vrmzp1bXFycgNJABuKDL+olqppTckGklZWYBBuKdbBRTt4Uyb7YbrQZDW6DXWMnExmMBnYuC4WpTIRi87znomJ4NOfZyxGZyEAGA0XQPeOVOR\/kM+XIwBt6TKoa35LIbrcvXRqz+iJEJHzI6e3tLSoqQjMajIbKRSRjHj+iDzYU65qNnKdMHAkDcj3DsthisEQeBmyKN1n0m+zJx3rQmoloRxxaSiE7hAk5LpdLkqSJEyfqdDq2pba2tqGhIf4Fg4zAq0sT+lIVabChKKKF8vCY3ETAP9Kwx9xIJJAESXovkqazgAGG81Ri+ESNimYjsGM+HgQyXZiQ43Q6HQ6H0WjcsGEDEblcruXLl1ssFuXwAbvdrhzlaTQaDYZRVdghw0Q\/OSOR3TYxDDa2QFUNGm0lIEQrGZ\/saz0iDYTkMwHAbreHCTl6vX7Xrl3yU61W29DQUFNTs3TpUqPRGPAQSZIQciAyOYrHnOKx6HnQ5LeLvK93SQ828spvoic3GtVo7FQOMAARMhqNkuRViY94Xk5BQUFRUVFfX58ccgwGg8USRVcngKi4mMq907xfNzXvd5QS532ZVm5X8glUNNpg41OVkUvIRVKbsZHxNSOd8gwk+3\/pFmDQsAYhGQwGZQ1EEARMBYW4UX8ZklP6r9qpzMT\/Xi8iEXkPx2JExQMx0HYlzpOMU2wJWDyfm5jJ+EDF8xewBpNP5BlBYLFY0ubXG4YPwKiECTmSJNXU1LS1tcl1GjZNp6KiIu5FgwzAqxhBwBLE9o6ccpAIuFc+llNsFP2K5L89IDmxf9+V6PmfPeAC1GAkQRLeS6uJLDGfaAXZJEzIKS8vN5vNVqv1xRdf1Gq13d3d9fX1ZrMZ00JBlUZ1g9YWJWohtRDHKqsyDE9EflUo3rOFbRQ928Vwr9Q\/PXOAjOdGfs\/JD1IaH7uJVpB9woQcjUYjCILVap03bx7b0tzcXF1dHf+CQUZQsaJXgqZ2hj42ROd\/wIUD\/JvISBFyOL9f+j4VIPHCAwtZ7Kfs7JnhMQM9pkjGeR\/FBd+VsIpFDCdaQVZS1ZfT0NCAuTgwGry6ZGoWUuNHO9smYLDxH8fM\/u3wTsApmsKYRd6tZJy6piRTkKeNJAiC0DfSsObVlxMsSlG4DiouyFOf7aOLUry6NAg5EASGD0DcxGrRlFEvpOYTbNSsYGbzbiLjFBd0znNUYqoUwaIUhXwfQgQqPsh2hgvyVLnd\/yiACCHkQApo8r60+Q9gi7QlTVkrIk\/VhPOryjD+w505T3m4dOsMjz5Qid6PxVFFGlu6vW+QKAg5kAJERdeID877qsf5PWB8ohTDB2r7svn13MiJxUy\/UAYLLRSypQ4gdhByIG7UX76V1Y4mRe2EU2wXvR+LQXYpcYoEvHfckh\/zaViVoZDBQ7nFfxfn\/VhUJOO803Pe6Tkik\/d9IkJIu\/cTEgUhB+KJVz0vh8KtTaC8inHBZ\/6zLaLnf05xiM92nxzklD5PfbbH4WLqNUjaZ4yfGOQxwwV\/rHzqc7jo+V\/0GxzBHoR4jXwkHyiAH4QciKew83I4T3QJ223jP45ZDFRf4TzZct6tbaJiXIB\/PAs+iHn0F32fxEHyYevi2DX2kXIaQgaPEMHA5p0zr3jKeRePD5dVCOo\/UIBAEHIgzriQfQNi8GATcO6LnCFPRIo7CHCBrqHKW6hxfqMGlAL2utu8m+bI+6mo2O6fxn+7D09W9ny7ZB+576GxwUjKyaABo4ItUH1FzlMuIR88hyhx4T5QgOAQciCe1MwcFBX99sFuYsZwiqYzPvivaWWkIaJhTw3Apx5Afk\/9T8oFf8wrnqq\/svtXpzy32R1pVTMEKUlAXBQlGR1MBYXoIORAPPEq0oh+3fsM51eDafLusAnY7aHMhFf8z3nn7H8WJt6XbJ85QNyFkENEBrchcFMYR15ExQMx+GABLvhTn13qXzWvLg1CDgSBkAMBNDWpuVNNGBxxJpUXM97rMN+RVLxXWhLJxtk8D8VGz+XNxtlMnOlC4hQZNOVTtRL9BnznjzwTJguGxQbLFhV3kg5901LleWWi92MxyC4KGagAooaQAwHwPB99JhxxO0L1nwQhhm+6kSOZMqSZRFOadSSIREQGMhjIs6DIVtWjkONHDPlUJUwFhSAQctJMTU1NsosQe03URESc9y9qNTUkG9mISCSRiPI1+fn5+fZ8ezxKSESGcwYiMp7zrLMueu\/mgreDhWSXLqzjbjDGZ7VDMchj\/6cAcYaQk2Z8VnVNZaLq6xnv3XbGE99IjSwOsV0sKxOZmrw7cFiUGolVbjK5faPUyOBjDyl\/5N3ziUzydjZFhkWXC0\/dhgu5mWhkUBkrctS\/5aW3JfnsBpMhTIajvn0A5\/dYDPKUgvQksYJhKihEByEHApgyZUpM8rGesza4w9yDXJgiTKGR01kGLY3UKEwRBBIEEiyDFhZ+7Bq7lC9VUZXvseS1uNnkyZPlxz5rz8hRhO2yDKqtTNg1dmHKyFns+XYLZ7kwjjnKC6tnHJ3l1Ehh2KLURKr7WnweK5\/KIwDJrydJfspFMglUTsarSAMQBEIOBKC8dkejlVobjoYKOXaNXZgsTKbJllMWy6CFBRu2yzXoYpFGN1k3UiqKoFRSvqSssgSor\/hVeuRDZD6BKtQ4Zi7IU2Uyn0OIiCMLWeznvAozcrgyQzVVH9F7zIV8LmVWvIrcQsNUUIgOQk4ai0u7f6zZV9jlC70\/g9vAgg0REUd0gCyDFnaVFCZ7VpGhkC\/T+4e88Zzxwuk4xf9E9ny7nexeV3a5GGQY+T\/0vcuIAnfk+PCcUU0yuz1Q5xPnt8W\/vkJ+jWPsf56I4tm0xWEqKIweQk4aMxo9Xdkpq4nIHSaJso3LYrHIv5G9Ik2IocZExNGFtBwReTcreQ5hVZaRiovotcsL53lQPvKYde+zWCVNkUYivZpruppBzBIJgnChOiVGctXmgrezxWnMGKaCQnQQciCeeNXJGj1XYXl8gKj4n+E8WzjF1VYMklh5SMDHyqchr8729+zyqA2LyRKDS7kygkpkOWUZqZm95v3SyDuCUsh7wfk\/VeKCPPXZrqYvJyweIQeCQsiBuFG\/Kiiv4lrGKR5w3tuVT1NnrFTYSaDcyDNhskCTScqXvBaiDij4gtbhSyIXQ\/lYDLKLgkcpgCgg5EAK4BWPOcXj1IkfwYToYuEU\/1PQLhZJkKT34jzw3RTkcaQ3LxBVnxFTQSEIhBxIAVxKX6EM5wx0zjPy7TUj\/YmIEn7\/5gQLWJ3iUNeBaCHkQNyov\/KmyDU6yLoAFrKw4doju3giSpkyJ1LafaCQehByIJ741Js5qGwKU\/5P3k1h3IW6V01NzYWbPiwmgym1RwnGFZ96HyikFYQciKdkzRxU2XXPpXqbXsrBVFCIDkIOxBkXt5mDUXfdw2iIgRY3YjhUcSAMhByIp+hnDiKupBoT0Q7PcnlKPOo3EB5CDsQTry5NY9Cue6IMHRKW7hoVs3cJnwiohZADcaN+KmgO4kp6wmcEEULIgRQg4uIFkBUuSnYBAAAgWyDkQNxg5iAAeFMVciRJ0nm0t7fHu0yQOXivZ8oVNoOlgfRSU1MTeMkfgEDChxxJkurr6zs7O3t6ejo7O1taWhB1QC2\/UbNs\/c0LOIysTW8X7ssAoEKYkONyuaxWq9ls1uv1RKTX6+vq6jZv3uxyuRJSPEh\/YvB7QXKo4gBklzAhx+l0OhwOk+lCW3tFRYXD4ejq6opzwSBTsJmDvN92nmgHenEAskuYQdJOp5OICgoKfLb39fUZjcZ4FQrUWbp0abKLEInLyHjOKOVLNdNqpHyJNhBtSHaRUowgCGzR6\/SSZt9DSKqI5+UUFBQUFhYqt9jt9nT8O4HEY\/f\/v7AKQBqK+bcdfe\/JJUkSLl8JY7fbo50KiroOAKQvXMESyWAwRBxyWO+OMguDIYuXD0k4\/CJLLoPBYLFYYpihIAgY9JVcsf1AIbQwIYf14jidTjZiTVZaWhrHQkFwPT09yS4CxJLFYsElD7JHmBFrrOemr69P3rJ\/\/\/7CwsKysrI4FwwAADJNmJCj1WqXLFmyYsUKVvfv7u5uaWlZsmSJVqtNSPEAACBz5AwPD4dNJElSTU0Ne9zc3FxdXR3nUgEAQAZSdY81o9HY44F4kzGsVqtOp7NaraPOweVyVVVVsRwkSVq4cGF3d3eI9N3d3QsXLvS5YVJ7e7tOp7NYLG632ydl6H51SZKiKXymYm+dzltVVZV8xxA1n1QIbreb9T\/5f14+2bKUoT8jt9v9+OOPj7owkHZwJ+ks1d3d3dHRcf3113d0dMTkD95oNO7atctnmImP4uLiuXPn9vb2Kjeyp\/v27Tt+\/Li8cf\/+\/RRoDrLM7XZv2rQpuiJnsubm5h4Fo9G4fPnymNynSqPRXHfddf39\/cqQ43Q6BwYGBgYG2AfHHD9+fN++fTNmzAiR24EDB0RRjL5UkC4QcrIUGwZy\/\/33k+f6ngAajaaoqEiSJPna53K5JElas2ZNYWEhu9UF09vbO3fu3OLi4sQULOPdeeedDofj9ddfj0lupaWlBw4cUN71ymaz1dbW1tbWKn9PsA+0oqIiJieFzICQk41cLtfmzZuNRqPRaDSbzbt375Z\/sfo3hrClK+Q2LmW7TVtbmzKZsl2FtbmxZMrtJpPJ4XDI0aWrq8vhcEyfPr2kpMRms8nHSpJ03XXXaTQaZT5yM6DL5aqpqeno6GhtbZUzZyWXU8oFZjmsX7+eFTub2+L85za0t7cr29yULaUU\/C0tKysrLy+XB7Kyz2vGjBkzZsxQ\/p6w2Wzy7wbWiuvTytfe3l5TUzMwMFBZWSmflDW0Kj9uuSRr1qxhXwYMK09fCDnZqKur68CBA+xurSaTqaOj48CBA2oOlCSpsrKyrq6up6fnnXfe6e7uDnhgd3f37bffLncB1tXVVVZWsgtWWVlZYWGhXK\/q6+ubO3duWVnZddddJ1+t2HTj0tJSl8u1fPnyJUuWsHw6Ozs7Ojra29u1Wm1bW5vZbK6trWWteSwIEdE777zT09PT1tZWU1Oj7Ap68cUX169f39PT09DQEPX7l362bNliNpsjmmkf4i3VarVGo1H+pSLXZpT3\/HW73QMDA0VFRRqNxmq1DgwMsHzeeeedkpKSpqYmt9tdXV3d1tZWVFTU2dnJPher1drS0sKWStm7d69Pd90zzzzT0NDQ09ODCdHpCyEnG9lsNrPZXF5eTp5frHINIwTWfWI2m2+\/\/XYi0mg0jY2NLBMfW7ZsmTt37sMPP8ye3n777WbtcrBMAAAEgUlEQVSzedOmTW63W6PRlJSUsOYXt9u9e\/duVpthzS\/s4iXP\/WINQTfffDPLR6\/X+9TJZK+\/\/rrD4XjooYc0Gg0RGY3G2tpaq9Uq\/+KWF+DIEitWrFAOH2htbY00h9Bv6YwZM+TunP3795eUlBQXF7O+Olb7YR05JpOJ9RouXbqU5aPRaJYuXerTdcewlHV1deyT0mq1DQ0Nra2t8k8H+UsL6QshJ+uwP2x2oSfPL1Y1gwjcbnd\/f798IBGx+OGfTP55KyeTO5zZY1ahYVcl1trDRgqw2k9vb6\/RaNRqtdXV1Vu3btVqtXJrXsBLJwtdPn0\/Pi14oTuxM4\/P8IHm5ubW1lb1iyuGfUvlCg1LyT5u1lfHfhM4nU72u0Gv1+\/atctoNMrNdPKMCx\/s01f2\/fi04Cm\/VJCmEHKyzv79+wcGBpS\/gltbW33GGgXkc3s98gwH8EnGIlOIfOQKjfJOFnJbzYkTJ1jHACk6hCorK81mc09PT21tbbBsOzo6Zs+eLb+oYNe17HTzzTeXl5cHrCCGEOItlSs0cm2GbTeZTKwGY7PZSkpKWIRgHTmzZ8\/u7+\/fu3evsgvQB+vXkc84b948lU2+kC6ivZM0pBc2cKC2tlbZpeF2ux977LHdu3ezFrNg\/NetkCs0yo0Bqz4++RDR\/v375doM224ymaxW67Fjx8gTln77298S0d69e9Xc7cLnRcmwgi2p+FACCvaWkufXxu7duwsLC5V3wGJ9dceOHRsYGGAVYkmSWltb29ra1PQklZeXv\/jii\/4fd0SRElIZajnZRTlwQMYau4INIpCbNdhly2d4m3+Fxn8kNGt7kX\/zyhUauTbDsFD0P\/\/zP6xjgMUz+SjyjIzyL6GysU7e6DMWK8uxTypsw5RckVXzlppMpv7+\/v\/+7\/9WfkbsS\/LGG2\/09\/ez3w19fX1FRUXKKVbBOg79VxxWMyMY0gtCTnax2Wzl5eX+d2VlDS82m00OP6xrh91Vj6XRaDQPPfTQvn37tm3bxrb89re\/DRil2CwQVkchom3btik7kMkzTM7hcCgb7ouLi0tKStgQJrljQNnPrDwd2zswMMDiHxtiwMZBEW4G6Oe3v\/2tw+G48847fbazqzwbpuF2u9esWTMwMMB2hX1L2bdI2S9InljFms5YmCktLVU227JKj1wA+V715BkeUl9fL496X7Nmzdy5czFkIJMg5GQRNnAg4IVYOYigurrabDazJvWf\/\/znTz\/9tNx0ptfr169f39LSwpraT58+bTab\/U+k1+u3bdvGJvTodLrNmzfv3btX2a5SUFBQVFTk0zvNrlZEJFfCGhoa5JLodLoZM2Y0NzfLQYjFrdmzZ0uSxIZNExHre6isrHz66aez+eZMPiPWJEnatm2b\/5g9vV7\/9NNPs8SzZ8++44475A807FvKKjRFRUU+kz0rKiqKiorkJlOj0djW1iaXZ9OmTVu3biXPYAHWJ1RTU8PuoNPQ0MCG1LPyFBUVCYKAIQOZRNVtPQEAAKKHWg4AACQIQg4AACQIQg4AACTI\/wfJmu53LYSf4QAAAABJRU5ErkJggg==","width":550}
 %---

@@ -142,5 +142,6 @@ classdef Flags
 		Object_Individual
 		LineType_Line
 		LineType_Patch
+		LinkParallel
 	end
 end
