@@ -151,5 +151,6 @@ classdef Exception<MATLAB.Lang.IEnumerableException
 		Dependence_version_too_low
 		Multiple_thresholds_specified
 		Unexpected_data_type
+		Dimensions_of_GroupPair_and_Data_does_not_match
 	end
 end

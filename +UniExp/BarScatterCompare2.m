@@ -227,7 +227,7 @@ HasCompareGroups=~(isempty(options.CompareGroups)||isequaln(options.CompareGroup
 %画bar
 if isvector(Mean)&&options.ObjectIndependence.Compare("Bars")
 	hold(Ax{:},'on');
-	Bars=arrayfun(@(X,M)bar(Ax{:},X,M),1:numel(Mean),Mean);
+	Bars=arrayfun(@(X,M)bar(Ax{:},X,M),reshape(1:numel(Mean),size(Mean)),Mean);
 else
 	Bars=bar(Ax{:},Mean.').';
 	hold on;
@@ -272,11 +272,12 @@ else
 		ErrorBars=errorbar(Ax,Xs(:),Mean(:),Negative(:),Positive(:),LineStyle='none');
 	end
 end
-if isscalar(Bars)
-	CapsizeRetune=@()set(ErrorBars,CapSize=Ax.Position(3)*Bars(1).BarWidth*options.CapSize/diff(xlim(Ax)));
+if NumParallel==1%不能用numel(Bars)，会有独立性问题
+	XJitterWidth=Bars(1).BarWidth;
 else
-	CapsizeRetune=@()set(ErrorBars,CapSize=Ax.Position(3)*Bars(1).BarWidth*Bars(1).GroupWidth*options.CapSize/(diff(xlim(Ax))*numel(Bars)));
+	XJitterWidth=Bars(1).BarWidth*Bars(1).GroupWidth/NumParallel;
 end
+CapsizeRetune=@()set(ErrorBars,CapSize=Ax.Position(3)*XJitterWidth*options.CapSize/diff(xlim(Ax)));
 CapsizeRetune();
 
 %画ScatterLines
@@ -354,7 +355,7 @@ if ShowScatter
 				if ObjectIndependence.Compare
 					if ObjectIndependence.Parallel
 						Ys=table2cell(Data).';%Compare×Parallel
-						Optional.ScatterLines=arrayfun(@(X,Y)swarmchart(Ax,X,Y{:}),Xs,Ys);
+						Optional.ScatterLines=arrayfun(@(X,Y)swarmchart(Ax,X,Y{:},XJitterWidth=XJitterWidth),Xs,Ys);
 						if ShouldDrawPLines
 							[PLineAnchors.ValueMin,PLineAnchors.IndexMin]=cellfun(@min,Ys);
 							[PLineAnchors.ValueMax,PLineAnchors.IndexMax]=cellfun(@max,Ys);
@@ -364,7 +365,7 @@ if ShowScatter
 						for C=NumCompare:-1:1
 							Ys=Data{:,C}.';%Sample×Parallel
 							Xs=repmat(Xs(C,:),height(Ys),1);%Sample×Parallel
-							Optional.ScatterLines(C,1)=swarmchart(Ax,Xs(:),Ys(:));
+							Optional.ScatterLines(C,1)=swarmchart(Ax,Xs(:),Ys(:),XJitterWidth=XJitterWidth);
 							if ShouldDrawPLines
 								[PLineAnchors.ValueMin(C,:),PLineAnchors.IndexMin(C,:)]=min(Ys,[],1,'linear');
 								[PLineAnchors.ValueMax(C,:),PLineAnchors.IndexMax(C,:)]=max(Ys,[],1,'linear');
@@ -374,7 +375,7 @@ if ShowScatter
 					end
 				else
 					if ObjectIndependence.Parallel
-						Optional.ScatterLines=swarmchart(Ax,repelem(Xs,NumSamples,1),Data{:,:}.');
+						Optional.ScatterLines=swarmchart(Ax,repelem(Xs,NumSamples,1),Data{:,:}.',XJitterWidth=XJitterWidth);
 						if ShouldDrawPLines
 							IndexBase=cumsum(NumSamples(1:end-1));
 							[Value,Index]=MATLAB.DataTypes.VarFun(@(Y)min(Y,[],2),Data);
@@ -390,7 +391,7 @@ if ShowScatter
 					else
 						Xs=repelem(Xs.',1,NumSamples);
 						Ys=Data{:,:};
-						Optional.ScatterLines=swarmchart(Ax,Xs(:),Ys(:));
+						Optional.ScatterLines=swarmchart(Ax,Xs(:),Ys(:),XJitterWidth=XJitterWidth);
 						if ShouldDrawPLines
 							[MinValue,MinIndex,MaxValue,MaxIndex]=TableBoundsSingleIndex(Data);
 							PLineAnchors.IndexMin=MinIndex{:,:}.';
@@ -404,23 +405,23 @@ if ShowScatter
 			end
 		else
 			if ShouldDrawPLines
-				[Optional.ScatterLines,PLineAnchors]=CellSwarm(Ax,Xs,DataCell,ObjectIndependence,NumSamples);
+				[Optional.ScatterLines,PLineAnchors]=CellSwarm(Ax,Xs,DataCell,ObjectIndependence,NumSamples,XJitterWidth);
 			else
-				[Optional.ScatterLines]=CellSwarm(Ax,Xs,DataCell,ObjectIndependence,NumSamples);
+				[Optional.ScatterLines]=CellSwarm(Ax,Xs,DataCell,ObjectIndependence,NumSamples,XJitterWidth);
 			end
 		end
 	elseif iscell(Data)
 		if ShouldDrawPLines
-			[Optional.ScatterLines,PLineAnchors]=CellSwarm(Ax,Xs,Data,ObjectIndependence,NumSamples);
+			[Optional.ScatterLines,PLineAnchors]=CellSwarm(Ax,Xs,Data,ObjectIndependence,NumSamples,XJitterWidth);
 		else
-			[Optional.ScatterLines]=CellSwarm(Ax,Xs,Data,ObjectIndependence,NumSamples);
+			[Optional.ScatterLines]=CellSwarm(Ax,Xs,Data,ObjectIndependence,NumSamples,XJitterWidth);
 		end
 	elseif isstruct(Data)
 		DataCell=struct2cell(Data);
 		if ShouldDrawPLines
-			[Optional.ScatterLines,PLineAnchors]=CellSwarm(Ax,Xs,DataCell,ObjectIndependence,NumSamples);
+			[Optional.ScatterLines,PLineAnchors]=CellSwarm(Ax,Xs,DataCell,ObjectIndependence,NumSamples,XJitterWidth);
 		else
-			[Optional.ScatterLines]=CellSwarm(Ax,Xs,DataCell,ObjectIndependence,NumSamples);
+			[Optional.ScatterLines]=CellSwarm(Ax,Xs,DataCell,ObjectIndependence,NumSamples,XJitterWidth);
 		end
 	else
 		if isa(Data,'MATLAB.DataTypes.NDTable')
@@ -531,7 +532,7 @@ if HasCompareGroups
 			[~,options.CompareGroups.PValue(:)]=ttest2(Data{:});
 		else
 			[Parallel,Compare]=meshgrid(1:NumParallel,1:NumCompare);
-			options.CompareGroups.PValue=UniExp.TabularAnovaN([Data{:}],table(repelem(Compare(:),NumSamples),repelem(Parallel(:),NumSamples),'VariableNames',["Compare","Parallel"]),Comparison=GroupPairTabularize(options.CompareGroups.GroupPair),Display=false).PValue;
+			options.CompareGroups.PValue=UniExp.TabularAnovaN([Data{:}],table(repelem(Compare(:),NumSamples(:)),repelem(Parallel(:),NumSamples(:)),'VariableNames',["Compare","Parallel"]),Comparison=GroupPairTabularize(options.CompareGroups.GroupPair),Display=false).PValue;
 		end
 		if ShouldDrawPLines
 			Descriptors=GeneratePLineDescriptors(GroupPairNumeralize(options.CompareGroups.GroupPair),PLineAnchors);
@@ -609,8 +610,8 @@ if HasCompareGroups
 	end
 end
 Optional.CompareGroups=options.CompareGroups;
-if exist('ParallelNames','var')&&~isscalar(ParallelNames)&&isstring(ParallelNames)
-	Optional.Legend=legend(Bars,ParallelNames,Location=MATLAB.Graphics.OptimizedLegendLocation(LegendAvoid));
+if exist('CompareNames','var')&&~isscalar(CompareNames)&&~isnumeric(CompareNames)
+	Optional.Legend=legend(Bars,CompareNames,Location=MATLAB.Graphics.OptimizedLegendLocation(LegendAvoid));
 end
 end
 function [MinValue,MinIndex,MaxValue,MaxIndex]=TableBoundsSingleIndex(Data)
@@ -621,7 +622,7 @@ MinIndex{:,2:end}=MinIndex{:,2:end}+IndexBase;
 [MaxValue,MaxIndex]=MATLAB.DataTypes.VarFun(@(Y)max(Y,[],2,'linear'),Data);
 MaxIndex{:,2:end}=MaxIndex{:,2:end}+IndexBase;
 end
-function [ScatterLines,PLineAnchors]=CellSwarm(Ax,Xs,Ys,ObjectIndependence,NumSamples)
+function [ScatterLines,PLineAnchors]=CellSwarm(Ax,Xs,Ys,ObjectIndependence,NumSamples,XJitterWidth)
 HasCompareGroups=nargout>1;
 if HasCompareGroups
 	PLineAnchors=table;
@@ -630,13 +631,13 @@ if HasCompareGroups
 end
 if ObjectIndependence.Compare
 	if ObjectIndependence.Parallel
-		ScatterLines=arrayfun(@(X,Y)swarmchart(Ax,X,Y{:}),Xs,Ys);
+		ScatterLines=arrayfun(@(X,Y)swarmchart(Ax,X,Y{:}),Xs,Ys,XJitterWidth=XJitterWidth);
 		if HasCompareGroups
 			PLineAnchors.Object=ScatterLines;
 		end
 	else
 		for C=height(Ys):-1:1
-			ScatterLines(C,1)=swarmchart(Ax,repelem(Xs(C,:),NumSamples(C,:)),[Ys{C,:}]);
+			ScatterLines(C,1)=swarmchart(Ax,repelem(Xs(C,:),NumSamples(C,:)),[Ys{C,:}],XJitterWidth=XJitterWidth);
 		end
 		if HasCompareGroups
 			IndexBase=cumsum(NumSamples(:,1:end-1),2);
@@ -648,7 +649,7 @@ if ObjectIndependence.Compare
 else
 	if ObjectIndependence.Parallel
 		for P=width(Ys):-1:1
-			ScatterLines(1,P)=swarmchart(Ax,repelem(Xs(:,P),NumSamples(:,P)),[Ys{:,P}]);
+			ScatterLines(1,P)=swarmchart(Ax,repelem(Xs(:,P),NumSamples(:,P)),[Ys{:,P}],XJitterWidth=XJitterWidth);
 		end
 		if HasCompareGroups
 			IndexBase=cumsum(NumSamples(1:end-1,:),1);
@@ -657,7 +658,7 @@ else
 			PLineAnchors.Object=repmat(ScatterLines,height(PLineAnchors),1);
 		end
 	else
-		ScatterLines=swarmchart(Ax,repelem(Xs(:),NumSamples(:)),[Ys{:}]);
+		ScatterLines=swarmchart(Ax,repelem(Xs(:),NumSamples(:)),[Ys{:}],XJitterWidth=XJitterWidth);
 		if HasCompareGroups
 			IndexBase=cumsum(NumSamples(1:end-1));
 			PLineAnchors.IndexMin(2:end)=PLineAnchors.IndexMin(2:end)+IndexBase;
@@ -697,6 +698,9 @@ for C=1:4
 end
 switch NumDimensions
 	case 1
+		if~iscolumn(PLineAnchors.IndexMax)
+			UniExp.Exception.Dimensions_of_GroupPair_and_Data_does_not_match.Throw("Data包含平行分组，而GroupPair没有指定平行分组标识");
+		end
 		for G=NumGroups:-1:1
 			MinValue=min(PLineAnchors.ValueMin(NumericGroupPair(G,1:2)));
 			MaxValue=max(PLineAnchors.ValueMax(NumericGroupPair(G,1:2)));
@@ -765,7 +769,7 @@ if istabular(GroupPair)
 		Tabular.Properties.VariableNames="Compare";
 	end
 else
-	if size(GroupPair)>1
+	if size(GroupPair,3)>1
 		Tabular=table(GroupPair(:,:,1),GroupPair(:,:,2),'VariableNames',["Compare","Parallel"]);
 	else
 		Tabular=table(GroupPair,'VariableNames',"Compare");

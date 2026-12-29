@@ -1,6 +1,7 @@
 %[text] 使用查询表，查询多组归一化回合信号值 (Normalized Trial Signals, NTS)
 %[text] 不同于DataSet.QueryNTATS，此函数不检查各组细胞是否相同。此函数从、DataSet.GetSignalColumn获取列名，然后查TrialSignals的该列。
 %[text] 此函数会记住查询结果。如果数据库发生更新，查询结果不会自动更新，请将Memoize设为false，或者清理返回的Memoizer。
+%[text] 请勿在单个数据库上循环调用此函数，应整合为单个查询表一次性执行完整查询。
 %[text] ## 语法
 %[text] ```matlabCodeExample
 %[text] GroupNts=obj.QueryNTS(QueryStruct);
