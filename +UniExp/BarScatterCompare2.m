@@ -573,6 +573,7 @@ if HasCompareGroups
 			if options.PAnnotationRanges.UpperBound(end)==1
 				options.PAnnotationRanges.UpperBound(end)=2;
 			end
+			options.CompareGroups.PValue(ismissing(options.CompareGroups.PValue))=1;
 			Logical=options.CompareGroups.PValue<options.PAnnotationRanges.UpperBound.';
 			Logical(:,end+1)=~Logical(:,end);
 			Logical(:,2:end-1)=Logical(:,2:end-1)&~Logical(:,1:end-2);
@@ -720,19 +721,35 @@ switch NumDimensions
 				PLineAnchors.(UnstableColumns(C))=repmat(PLineAnchors.(UnstableColumns(C)),1,NumParallel);
 			end
 		end
-		for G=NumGroups:-1:1
-			MinValue=min([PLineAnchors.ValueMin(NumericGroupPair(G,1,1),NumericGroupPair(G,1,2)),PLineAnchors.ValueMin(NumericGroupPair(G,2,1),NumericGroupPair(G,2,2))]);
-			MaxValue=min([PLineAnchors.ValueMax(NumericGroupPair(G,1,1),NumericGroupPair(G,1,2)),PLineAnchors.ValueMax(NumericGroupPair(G,2,1),NumericGroupPair(G,2,2))]);
-			if MinValue>=0||(MaxValue>0&&MaxValue<=abs(MinValue))
-				Descriptors.IndexA(G)=PLineAnchors.IndexMax(NumericGroupPair(G,1,1),NumericGroupPair(G,1,2));
-				Descriptors.ObjectA(G)=PLineAnchors.ObjectMax(NumericGroupPair(G,1,1),NumericGroupPair(G,1,2));
-				Descriptors.IndexB(G)=PLineAnchors.IndexMax(NumericGroupPair(G,2,1),NumericGroupPair(G,2,2));
-				Descriptors.ObjectB(G)=PLineAnchors.ObjectMax(NumericGroupPair(G,2,1),NumericGroupPair(G,2,2));
-			else
-				Descriptors.IndexA(G)=PLineAnchors.IndexMin(NumericGroupPair(G,1,1),NumericGroupPair(G,1,2));
-				Descriptors.ObjectA(G)=PLineAnchors.ObjectMin(NumericGroupPair(G,1,1),NumericGroupPair(G,1,2));
-				Descriptors.IndexB(G)=PLineAnchors.IndexMin(NumericGroupPair(G,2,1),NumericGroupPair(G,2,2));
-				Descriptors.ObjectB(G)=PLineAnchors.ObjectMin(NumericGroupPair(G,2,1),NumericGroupPair(G,2,2));
+		try
+			for G=NumGroups:-1:1
+				MinValue=min([PLineAnchors.ValueMin(NumericGroupPair(G,1,1),NumericGroupPair(G,1,2)),PLineAnchors.ValueMin(NumericGroupPair(G,2,1),NumericGroupPair(G,2,2))]);
+				MaxValue=min([PLineAnchors.ValueMax(NumericGroupPair(G,1,1),NumericGroupPair(G,1,2)),PLineAnchors.ValueMax(NumericGroupPair(G,2,1),NumericGroupPair(G,2,2))]);
+				if MinValue>=0||(MaxValue>0&&MaxValue<=abs(MinValue))
+					Descriptors.IndexA(G)=PLineAnchors.IndexMax(NumericGroupPair(G,1,1),NumericGroupPair(G,1,2));
+					Descriptors.ObjectA(G)=PLineAnchors.ObjectMax(NumericGroupPair(G,1,1),NumericGroupPair(G,1,2));
+					Descriptors.IndexB(G)=PLineAnchors.IndexMax(NumericGroupPair(G,2,1),NumericGroupPair(G,2,2));
+					Descriptors.ObjectB(G)=PLineAnchors.ObjectMax(NumericGroupPair(G,2,1),NumericGroupPair(G,2,2));
+				else
+					Descriptors.IndexA(G)=PLineAnchors.IndexMin(NumericGroupPair(G,1,1),NumericGroupPair(G,1,2));
+					Descriptors.ObjectA(G)=PLineAnchors.ObjectMin(NumericGroupPair(G,1,1),NumericGroupPair(G,1,2));
+					Descriptors.IndexB(G)=PLineAnchors.IndexMin(NumericGroupPair(G,2,1),NumericGroupPair(G,2,2));
+					Descriptors.ObjectB(G)=PLineAnchors.ObjectMin(NumericGroupPair(G,2,1),NumericGroupPair(G,2,2));
+				end
+			end
+		catch ME
+			if ME.identifier=="MATLAB:badsubscript"
+				MaxSpecified=max(NumericGroupPair(:,:,2),[],'all');
+				MaxAllowed=size(PLineAnchors.ValueMin,2);
+				if MaxSpecified>MaxAllowed
+					UniExp.Exception.Dimensions_of_GroupPair_and_Data_does_not_match.Throw(sprintf('Data只有%u个平行分组，CompareGroups却指定要比较第%u个平行分组',MaxAllowed,MaxSpecified));
+				end
+				MaxSpecified=max(NumericGroupPair(:,:,1),[],'all');
+				MaxAllowed=size(PLineAnchors.ValueMin,1);
+				if MaxSpecified>MaxAllowed
+					UniExp.Exception.Dimensions_of_GroupPair_and_Data_does_not_match.Throw(sprintf('Data只有%u个对照分组，CompareGroups却指定要比较第%u个对照分组',MaxAllowed,MaxSpecified));
+				end
+				ME.rethrow;
 			end
 		end
 end
